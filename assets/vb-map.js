@@ -1,6 +1,6 @@
 /* VikingsBrand — Viking World Map.
    Leaflet self-hosted, NO tile servers: land from window.VB_MAP_LAND (Natural Earth,
-   precomputed), dataset from window.VB_MAP_DATA (45 sourced locations + 6 guided journeys).
+   precomputed), dataset from window.VB_MAP_DATA (48 sourced locations + 6 guided journeys).
    The longship appears and sails ONLY while a guided journey is running (user-initiated).
    Filters, saga info cards, deep links (#id), localStorage "explored" progress. */
 (function () {
@@ -15,17 +15,17 @@
     '<rect x="49" y="2.4" width="2" height="22" fill="#1C1A17"/>' +
     '<rect x="36" y="3.5" width="28" height="1.6" rx="0.8" fill="#1C1A17"/>' +
     '<path d="M38 6 H62 V16.5 Q50 20.8 38 16.5 Z" fill="#EDE4CE" stroke="#1C1A17" stroke-width="1.2" stroke-linejoin="round"/>' +
-    '<path d="M41.8 6 v11.4 M45.9 6 v12.4 M50 6 v13 M54.1 6 v12.4 M58.2 6 v11.4" stroke="#8E2B22" stroke-width="1.9"/>' +
+    '<path d="M41.8 6 v11.4 M45.9 6 v12.4 M50 6 v13 M54.1 6 v12.4 M58.2 6 v11.4" stroke="#B5341C" stroke-width="1.9"/>' +
     '<path d="M8 24 H92 Q84 31.5 50 32.6 Q16 31.5 8 24 Z" fill="#1C1A17"/>' +
     '<path d="M15 27.6 Q50 31 85 27.6" stroke="#EDE4CE" stroke-width="0.9" fill="none" opacity="0.4"/>' +
     '<path d="M9 24.5 C2.5 20 1.5 11 6.5 5.5 C5.5 11.5 7.5 16.5 13 20.5 Z" fill="#1C1A17"/>' +
     '<path d="M91 24.5 C98.5 19.5 100 9.5 93.5 3.5 C95.5 9.5 93.5 15.5 87 20.5 Z" fill="#1C1A17"/>' +
     '<path d="M93.5 3.5 C91.2 2.6 88.8 3.4 88.2 5.4 C89.8 4.8 91.4 5.2 92.2 6.6 Z" fill="#1C1A17"/>' +
     '<g stroke="#1C1A17" stroke-width="0.8">' +
-    '<circle cx="24" cy="23.5" r="2.2" fill="#8E2B22"/><circle cx="31.5" cy="23.5" r="2.2" fill="#EDE4CE"/>' +
-    '<circle cx="39" cy="23.5" r="2.2" fill="#8E2B22"/><circle cx="46.5" cy="23.5" r="2.2" fill="#EDE4CE"/>' +
-    '<circle cx="54" cy="23.5" r="2.2" fill="#8E2B22"/><circle cx="61.5" cy="23.5" r="2.2" fill="#EDE4CE"/>' +
-    '<circle cx="69" cy="23.5" r="2.2" fill="#8E2B22"/><circle cx="76.5" cy="23.5" r="2.2" fill="#EDE4CE"/></g>' +
+    '<circle cx="24" cy="23.5" r="2.2" fill="#B5341C"/><circle cx="31.5" cy="23.5" r="2.2" fill="#EDE4CE"/>' +
+    '<circle cx="39" cy="23.5" r="2.2" fill="#B5341C"/><circle cx="46.5" cy="23.5" r="2.2" fill="#EDE4CE"/>' +
+    '<circle cx="54" cy="23.5" r="2.2" fill="#B5341C"/><circle cx="61.5" cy="23.5" r="2.2" fill="#EDE4CE"/>' +
+    '<circle cx="69" cy="23.5" r="2.2" fill="#B5341C"/><circle cx="76.5" cy="23.5" r="2.2" fill="#EDE4CE"/></g>' +
     '<g fill="#B8860B"><circle cx="24" cy="23.5" r="0.7"/><circle cx="31.5" cy="23.5" r="0.7"/><circle cx="39" cy="23.5" r="0.7"/><circle cx="46.5" cy="23.5" r="0.7"/><circle cx="54" cy="23.5" r="0.7"/><circle cx="61.5" cy="23.5" r="0.7"/><circle cx="69" cy="23.5" r="0.7"/><circle cx="76.5" cy="23.5" r="0.7"/></g></svg>';
 
   function boot() {
@@ -36,7 +36,7 @@
     var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     /* ---- map ---- */
-    var MAX_BOUNDS = [[27, -80], [76, 58]];
+    var MAX_BOUNDS = [[27, -80], [76, 72]];   /* east edge 72: al-Shash (Tashkent) at 69.2 E; land/rivers clipped at 78 */
     var map = L.map(el, {
       minZoom: 3, maxZoom: 7, zoomSnap: 0.5, zoomControl: true,
       attributionControl: false, worldCopyJump: false,
@@ -95,10 +95,76 @@
         iconSize: d.size, iconAnchor: [d.size[0] / 2, d.size[1] / 2] }),
         interactive: false, keyboard: false, zIndexOffset: -500 }).addTo(map);
     });
-    [['Mare Norvegicum', 68.2, 2.0], ['Mare Balticum', 58.9, 19.9], ['Oceanus Occidentalis', 51.5, -38.0], ['Mare Nostrum', 38.2, 6.5]].forEach(function (lb) {
+    [['Mare Norvegicum', 68.2, 2.0], ['Mare Balticum', 58.9, 19.9], ['Oceanus Occidentalis', 51.5, -38.0], ['Mare Nostrum', 38.2, 6.5], ['Mare Caspium', 42.3, 50.6]].forEach(function (lb) {
       L.marker([lb[1], lb[2]], { icon: L.divIcon({ className: 'vb-sealabel', html: '<span>' + lb[0] + '</span>', iconSize: [220, 20], iconAnchor: [110, 10] }),
         interactive: false, keyboard: false, zIndexOffset: -400 }).addTo(map);
     });
+
+    /* ---- land labels: the regions as the Norse named them (modern name beneath) ----
+       [Old Norse, modern, lat, lon, priority]: higher priority wins a collision.
+       Laid out greedily in priority order at every zoom/pan: each label tries its
+       anchor first, then a ring of nearby offsets, and is dropped only if every
+       candidate would sit under a pin or another label. */
+    var REGIONS = [
+      ['Nóregr', 'Norway', 61.8, 8.0, 10],
+      ['Svíþjóð', 'Sweden', 61.3, 15.2, 10],
+      ['Ísland', 'Iceland', 64.9, -18.6, 10],
+      ['Grœnland', 'Greenland', 63.3, -44.0, 10],
+      ['Danmǫrk', 'Denmark', 56.2, 9.2, 9],
+      ['England', null, 52.5, 0.7, 9],
+      ['Írland', 'Ireland', 53.4, -8.2, 9],
+      ['Frakkland', 'France', 47.2, 2.4, 9],
+      ['Garðaríki', 'Kievan Rus', 56.5, 34.5, 9],
+      ['Vínland', 'Newfoundland', 48.7, -56.5, 8],
+      ['Skotland', 'Scotland', 57.3, -4.4, 7],
+      ['Saxland', 'Germany', 51.0, 10.4, 7],
+      ['Spánland', 'Spain', 40.2, -3.9, 7],
+      ['Serkland', 'Abbasid Caliphate', 31.0, 42.5, 6],
+      ['Langbarðaland', 'Italy', 44.2, 11.2, 5],
+      ['Frísland', 'Frisia', 53.1, 6.2, 4],
+      ['Kúrland', 'Courland', 56.9, 22.5, 4],
+      ['Bretland', 'Wales', 52.3, -3.7, 3]
+    ];
+    /* candidate offsets in px, tried in order: on the spot, then above/below, then aside */
+    var LABEL_TRIES = [[0, 0], [0, -30], [0, 30], [-52, 0], [52, 0], [0, -54], [0, 54], [-52, -30], [52, -30]];
+    var regionMarkers = REGIONS.map(function (r) {
+      var html = '<span class="on">' + r[0] + '</span>' + (r[1] ? '<span class="mod">' + r[1] + '</span>' : '');
+      /* rough box: small-caps glyphs with wide letter-spacing run ~7.6px each */
+      var w = Math.max(String(r[0]).length, String(r[1] || '').length * 0.62) * 7.6 + 10;
+      var mk = L.marker([r[2], r[3]], { icon: L.divIcon({ className: 'vb-regionlabel', html: html, iconSize: [180, 34], iconAnchor: [90, 17] }),
+        interactive: false, keyboard: false, zIndexOffset: -450 });
+      return { mk: mk, ll: L.latLng(r[2], r[3]), w: w, h: r[1] ? 30 : 20, pri: r[4] };
+    });
+    regionMarkers.sort(function (a, b) { return b.pri - a.pri; });
+    function boxesHit(a, b, padX, padY) {
+      return a.l < b.r + padX && a.r > b.l - padX && a.t < b.b + padY && a.b > b.t - padY;
+    }
+    function updateRegionLabels() {
+      var size = map.getSize(), taken = [];
+      /* every pin currently on the map is an obstacle: a name must never sit under one */
+      Object.keys(markers).forEach(function (id) {
+        var m = markers[id];
+        if (!map.hasLayer(m) && !(groups[byId[id].cat] && groups[byId[id].cat].hasLayer(m))) return;
+        var p = map.latLngToContainerPoint(m.getLatLng());
+        taken.push({ l: p.x - 13, r: p.x + 13, t: p.y - 32, b: p.y + 3 });
+      });
+      regionMarkers.forEach(function (o) {
+        var p0 = map.latLngToContainerPoint(o.ll), spot = null;
+        for (var i = 0; i < LABEL_TRIES.length && !spot; i++) {
+          var x = p0.x + LABEL_TRIES[i][0], y = p0.y + LABEL_TRIES[i][1];
+          var box = { l: x - o.w / 2, r: x + o.w / 2, t: y - o.h / 2, b: y + o.h / 2 };
+          if (box.l < 4 || box.r > size.x - 4 || box.t < 4 || box.b > size.y - 4) continue;
+          var clash = taken.some(function (q) { return boxesHit(box, q, 5, 3); });
+          if (!clash) spot = { box: box, ll: map.containerPointToLatLng(L.point(x, y)) };
+        }
+        if (spot) {
+          taken.push(spot.box);
+          o.mk.setLatLng(spot.ll);
+          if (!map.hasLayer(o.mk)) o.mk.addTo(map);
+        } else if (map.hasLayer(o.mk)) map.removeLayer(o.mk);
+      });
+    }
+    map.on('zoomend moveend resize', updateRegionLabels);
 
     /* ---- explored (localStorage) ---- */
     var byId = {}, markers = {}, groups = {};
@@ -128,9 +194,9 @@
       'great-heathen-army': '#3B3630',
       'birka-to-baghdad-silver-route': '#B8860B',
       'dnieper-route-to-miklagard': '#6E4A7E',
-      'hastein-bjorn-mediterranean': '#8E2B22'
+      'hastein-bjorn-mediterranean': '#B5341C'
     };
-    function journeyColor(id) { return JOURNEY_COL[id] || '#8E2B22'; }
+    function journeyColor(id) { return JOURNEY_COL[id] || '#B5341C'; }
     /* compact chip labels for narrow screens (full names shown on desktop) */
     var JOURNEY_SHORT = {
       'leif-erikson-vinland': 'Leif Erikson → Vinland',
@@ -191,7 +257,7 @@
     /* ---- location markers ---- */
     Object.keys(CATS).forEach(function (c) { groups[c] = L.layerGroup().addTo(map); });
     /* drop-pin markers with a category glyph (axe / coin / house / crown) */
-    var PIN_COL = { homeland: '#1C1A17', raid: '#8E2B22', trade: '#B8860B', settlement: '#4A6741' };
+    var PIN_COL = { homeland: '#1C1A17', raid: '#B5341C', trade: '#B8860B', settlement: '#4A6741' };
     var PIN_GLYPH = {
       homeland: '<path d="M8.5 14.8 L9.1 9.9 L11 11.7 L12 8.8 L13 11.7 L14.9 9.9 L15.5 14.8 Z" fill="{C}"/>',
       raid: '<path d="M9.6 15.2 L14.7 8.8" stroke="{C}" stroke-width="1.7" stroke-linecap="round" fill="none"/><path d="M12.4 7.5 Q15.9 6.7 17.3 9.4 Q15 10 13.6 11.7 Z" fill="{C}"/>',
@@ -229,6 +295,23 @@
       markers[loc.id] = m;
     });
 
+    /* the great towns keep their name visible once zoomed in close enough */
+    var CITY_LABEL_IDS = ['jorvik-york', 'dublin', 'birka', 'hedeby', 'kaupang', 'constantinople-miklagard'];
+    function updateCityLabels() {
+      var on = map.getZoom() >= 5.5;
+      CITY_LABEL_IDS.forEach(function (id) {
+        var m = markers[id]; if (!m || on === !!m._vbPermTip) return;
+        m._vbPermTip = on;
+        m.unbindTooltip();
+        m.bindTooltip(byId[id].name, on
+          ? { className: 'vb-mk-tip vb-mk-tip--perm', direction: 'top', offset: [0, -30], permanent: true }
+          : { className: 'vb-mk-tip', direction: 'top', offset: [0, -30] });
+      });
+    }
+    map.on('zoomend', updateCityLabels);
+    updateCityLabels();
+    updateRegionLabels();
+
     /* ---- filter-state sync ---- */
     function syncFilterButtons() {
       var allOn = map.hasLayer(routesLayer);
@@ -247,7 +330,8 @@
       if (!card) return;
       var catEl = card.querySelector('.cat');
       catEl.textContent = f.cat || ''; catEl.className = 'cat ' + (f.catClass || '');
-      card.querySelector('h3').textContent = f.title || '';
+      var titleEl = card.querySelector('.vb-map-card__title') || card.querySelector('h3');
+      if (titleEl) titleEl.textContent = f.title || '';
       var fill = function (sel, txt) {
         var n = card.querySelector(sel); if (!n) return n;
         n.style.display = txt ? '' : 'none'; if (txt) n.textContent = txt; return n;
@@ -275,6 +359,18 @@
       var next = card.querySelector('.next');
       if (f.next) { next.style.display = ''; next.textContent = f.next.label; next.onclick = f.next.fn; }
       else { next.style.display = 'none'; }
+      /* phones: a place card opens collapsed (title, date, hook) so the map stays visible;
+         "Read the full story" expands it. Journey narration cards always open in full. */
+      var more = card.querySelector('.vb-more');
+      if (!more) {
+        more = document.createElement('button');
+        more.type = 'button'; more.className = 'vb-more'; more.textContent = 'Read the full story ▾';
+        more.addEventListener('click', function () { card.classList.remove('is-collapsed'); });
+        var cols = card.querySelector('.cols'); if (cols) cols.appendChild(more);
+      }
+      var phone = window.matchMedia && matchMedia('(max-width:720px)').matches;
+      card.classList.toggle('is-collapsed', !!(phone && f.collapse && (f.sum || f.gem || f.quote)));
+      card.scrollTop = 0;
       card.classList.add('is-open');
     }
     var activePinId = null;
@@ -305,7 +401,7 @@
       setCard({
         cat: CATS[loc.cat] || loc.cat, catClass: 'cat--' + loc.cat,
         title: loc.name, norse: loc.norse, date: loc.date,
-        hook: loc.hook, sum: loc.summary, gem: loc.gem, quote: loc.quote, src: loc.source,
+        hook: loc.hook, sum: loc.summary, gem: loc.gem, quote: loc.quote, src: loc.source, collapse: true,
         next: (loc.next && byId[loc.next]) ? { label: 'Next stop: ' + byId[loc.next].name + ' →',
           fn: function () { openLocation(loc.next, true); } } : null
       });
@@ -506,6 +602,7 @@
           map.hasLayer(groups[cat]) ? map.removeLayer(groups[cat]) : groups[cat].addTo(map);
         }
         syncFilterButtons();
+        updateRegionLabels();
       });
     });
     syncFilterButtons();
@@ -533,6 +630,7 @@
         });
         if (!vis && journey && journey.j.id === j.id) { stopJourney(); closeCard(); }
       });
+      updateRegionLabels();
       if (eraLabel) {
         eraLabel.innerHTML = full
           ? '⏳ Full Viking Age: 793–1066 AD'
@@ -681,7 +779,9 @@
       var nm = km / 1.852;
       function days(d) { return d < 1 ? '&lt;1' : Math.round(d); }
       var frac = landFraction(A, B);
-      /* River roads only in the east; a western line that cuts across land is still a coastal sea voyage. */
+      /* River roads only apply in the east (Ladoga, Novgorod, Kyiv, Miklagard, Bulghar, Baghdad).
+         In the west a line that cuts across land is still a sea voyage around the coasts:
+         Birka -> Dublin used to be labelled a Dnieper-style river crossing (450 of 666 western pairs). */
       var eastern = A.lng >= 27 || B.lng >= 27;
       var byRiver = frac >= 0.2 && eastern;
       var aroundCoast = frac >= 0.2 && !eastern;
