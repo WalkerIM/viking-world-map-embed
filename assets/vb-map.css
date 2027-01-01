@@ -302,7 +302,7 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
 .vb-foot-btn--copy.is-said { color:#3E5737; }
 .vb-map-card:not(.is-journey) .vb-map-card__foot { flex-wrap:nowrap; }
 .vb-map-card:not(.is-journey) .vb-map-card__foot .next { flex:0 1 auto; min-width:0; text-align:left; line-height:1.25; }
-.is-copyfail > button { display:none !important; }
+.is-copyfail > button, .is-copyfail > .rm { display:none !important; }
 .vb-copyfail { flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; padding:5px 0; font-size:12.5px; font-weight:600; color:var(--vb-ink); }
 .vb-copyfail input { flex:1 1 180px; min-width:0; height:32px; box-sizing:border-box; padding:0 8px; font:inherit; font-weight:400; color:var(--vb-ink);
   background:#fff; border:1px solid var(--vb-line); border-radius:6px; }
@@ -365,6 +365,7 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
   .vb-map-card .gem  { order:7; }
   .vb-map-card .q    { order:8; }
   .vb-map-card .src  { order:9; }
+  .vb-map-card .rm   { order:10; }
 }
 .vb-map-card h3, .vb-map-card__title { font-family: var(--font-heading-family, inherit); color:var(--vb-ink); font-size:21px; margin:0 0 2px; line-height:1.2; }
 .vb-map-card .norse { font-size:13px; color:var(--vb-muted); margin:0 0 2px; }
@@ -377,6 +378,10 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
 .vb-map-card .sum { font-size:14.5px; line-height:1.55; margin:0 0 12px; }
 .vb-map-card .src { font-size:12px; color:var(--vb-muted); margin:0 0 12px; }
 .vb-map-card .src a { color:var(--vb-muted); }
+.vb-map-card .rm { font-size:13.5px; line-height:1.4; margin:-4px 0 12px; color:var(--vb-ink); } /* our own article about the place */
+.vb-map-card__foot .rm { flex:1 1 0; min-width:0; margin:0; padding:5px 0; text-align:center; font-size:13px; line-height:1.25; }
+.vb-map-card .rm a { display:inline-block; padding:4px 0; font-weight:700; color:var(--vb-accent); }
+.vb-map-card__foot .rm a { display:inline; padding:0; }
 .vb-map-card .next { display:inline-block; font-size:12.5px; letter-spacing:.1em; text-transform:uppercase; font-weight:700;
   color:var(--vb-accent); text-decoration:underline; text-underline-offset:4px; padding:0; cursor:pointer; background:none; border:none; text-align:left; }
 .vb-map-card .close { position:absolute; z-index:1; right:4px; top:2px; width:var(--vb-tap); height:var(--vb-tap); border:none; background:none; font-size:24px;
@@ -399,7 +404,8 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
 .vb-map-failed #vb-map,
 .vb-map-failed [data-vb="map-embed-copy"],
 .vb-map-failed [data-vb="map-link-copy"],
-.vb-map-failed [data-vb-goto] { display:none; }
+.vb-map-failed [data-vb-goto],
+.vb-map-failed [data-vb-sail] { display:none; }
 
 /* ---- below-map blocks ---- */
 .vb-map-intro { text-align:center; font-size:15px; line-height:1.6; margin:18px auto 0; max-width:64ch; }
@@ -441,6 +447,13 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
 .vb-map-row .dt { font-size:12.5px; color:var(--vb-muted); letter-spacing:.08em; }
 .vb-map-row .bd { padding: 0 6px 16px 31px; font-size:14.5px; line-height:1.55; }
 .vb-map-row .bd a { color: var(--vb-accent); }
+.vb-map-row .lq { margin:12px 0 0; padding-left:12px; border-left:3px solid var(--vb-line); font-style:italic; }
+.vb-map-row .lq cite { display:block; margin-top:4px; font-style:normal; font-size:13px; }
+.vb-map-row .ls { margin:12px 0 0; font-size:13px; color:var(--vb-muted); }
+.vb-map-row .lq a, .vb-map-row .ls a { color:var(--vb-muted); overflow-wrap:anywhere; }
+.vb-map-row ol { margin:0 0 12px; padding-left:20px; list-style:decimal; }
+.vb-map-row li { margin:0 0 8px; }
+.vb-map-row li strong { display:block; color:var(--vb-ink); }
 
 /* ---- phones (2026-10-15): map on the first screen, controls as one swipe row each,
    place cards open collapsed so the map stays visible ---- */
@@ -472,7 +485,8 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
 }
 @media (max-width:720px), (max-height:520px){
   .vb-map-card.is-collapsed .sum, .vb-map-card.is-collapsed .gem, .vb-map-card.is-collapsed .q,
-  .vb-map-card.is-collapsed .src { display:none !important; }
+  .vb-map-card.is-collapsed .src,
+  .vb-map-card.is-collapsed .rm { display:none !important; }
   .vb-map-card.is-collapsed .vb-more { display:inline-block; order:6; align-self:flex-start;
     min-height:var(--vb-tap); margin:-8px 0 0; padding:0; background:none; border:none; text-decoration:underline; text-underline-offset:4px;
     color:var(--vb-accent); font-size:12.5px; letter-spacing:.1em; text-transform:uppercase; font-weight:700; cursor:pointer; }

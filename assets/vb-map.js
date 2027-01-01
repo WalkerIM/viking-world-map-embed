@@ -505,6 +505,7 @@
     }
     function setCard(f) {
       /* f: {cat, catClass, title, norse, date, hook, sum, gem, quote:{text,by,url}, src:{title,url}, next:{label,fn},
+         more:{title,url} = our own article about the place (main page only),
          foot:[{label,fn,cls}] = extra buttons in the bottom row, before .next,
          link: '#…' = what "Copy link" at the end of the row adds to the page address} */
       if (!card) return;
@@ -538,6 +539,16 @@
       var src = card.querySelector('.src');
       if (f.src && f.src.url) { src.style.display = ''; src.innerHTML = 'Source: <a href="' + f.src.url + '" target="_blank" rel="noopener">' + f.src.title + '</a>'; }
       else { src.style.display = 'none'; }
+      var phone = window.matchMedia && matchMedia('(max-width:720px), (max-height:520px)').matches;
+      var rm = card.querySelector('.rm');
+      if (rm) { rm.parentNode.removeChild(rm); rm = null; }
+      if (f.more && f.more.url && !document.body.classList.contains('vb-embed')) {
+        rm = document.createElement('p'); rm.className = 'rm';
+        rm.appendChild(document.createTextNode('Read more: '));
+        var ra = document.createElement('a'); ra.href = f.more.url; ra.textContent = f.more.title + ' →';
+        rm.appendChild(ra);
+        src.parentNode.insertBefore(rm, src.nextSibling);
+      }
       var next = card.querySelector('.next');
       if (f.next) { next.style.display = ''; next.textContent = f.next.label; next.onclick = f.next.fn; }
       else { next.style.display = 'none'; }
@@ -559,6 +570,7 @@
           foot.appendChild(cb);
           if (had.indexOf('vb-foot-btn--copy') > -1) cb.focus({ preventScroll: true }); /* it may still have said "Link copied" */
         }
+        if (rm && !phone) foot.insertBefore(rm, next.nextSibling); /* desktop: in the row that is always in sight; under the source it would be scrolled away */
         foot.style.display = (f.next || f.link || (f.foot || []).length) ? '' : 'none';
         if (had && !foot.contains(document.activeElement) && f.next) next.focus({ preventScroll: true });
       }
@@ -571,7 +583,6 @@
         more.addEventListener('click', function () { card.classList.remove('is-collapsed'); updateMore(); southPad(); });
         if (cardCols) cardCols.appendChild(more);
       }
-      var phone = window.matchMedia && matchMedia('(max-width:720px), (max-height:520px)').matches;
       card.classList.toggle('is-journey', /cat--journey/.test(f.catClass || ''));
       card.classList.toggle('is-collapsed', !!(phone && f.collapse && (f.sum || f.gem || f.quote)));
       card.classList.add('is-open');
@@ -641,7 +652,7 @@
       setCard({
         cat: CATS[loc.cat] || loc.cat, catClass: 'cat--' + loc.cat,
         title: loc.name, norse: loc.norse, date: loc.date,
-        hook: loc.hook, sum: loc.summary, gem: loc.gem, quote: loc.quote, src: loc.source, collapse: !full, link: '#' + id,
+        hook: loc.hook, sum: loc.summary, gem: loc.gem, quote: loc.quote, src: loc.source, more: loc.link, collapse: !full, link: '#' + id,
         next: (loc.next && byId[loc.next]) ? { label: 'Next stop: ' + byId[loc.next].name + ' →',
           fn: function () { openLocation(loc.next, true); } } : null
       });
@@ -1260,6 +1271,17 @@
         var stage = document.querySelector('.vb-map-stage');
         if (stage && stage.scrollIntoView) stage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
         openLocation(id, true);
+      });
+    });
+    /* "Sail this journey" under the list. With an old page in the cache the link still works through its #journey-… address */
+    document.querySelectorAll('[data-vb-sail]').forEach(function (a) {
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var id = a.getAttribute('data-vb-sail'), stage = document.querySelector('.vb-map-stage');
+        if (stage && stage.scrollIntoView) stage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+        if (journey && journey.j.id === id && (journey.paused || nextStopIndex(journey.j, journey.seg) === -1)) stopJourney();
+        if (!journey || journey.j.id !== id) startJourney(id);
+        if (ev.detail === 0 && card) { card.setAttribute('tabindex', '-1'); card.focus({ preventScroll: true }); } /* keyboard: Pause and Next are one Tab away */
       });
     });
     function openHash() {
