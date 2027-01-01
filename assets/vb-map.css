@@ -132,7 +132,7 @@ body.vb-embed { margin:0; background:#faf6ec; }
   border:1px solid var(--vb-line); background:#fff; color:var(--vb-body); font-weight:600; }
 
 /* ---- map stage ---- */
-.vb-map-stage { position:relative; border:1px solid var(--vb-line); border-radius:14px; overflow:hidden;
+.vb-map-stage { scroll-margin-top: calc(var(--header-height, 0px) + 8px); isolation:isolate; position:relative; border:1px solid var(--vb-line); border-radius:14px; overflow:hidden;
   box-shadow: 0 8px 30px rgba(28,26,23,.12); background: var(--vb-sea); }
 #vb-map { width:100%; height: 560px; z-index:1; outline:none;
   background:

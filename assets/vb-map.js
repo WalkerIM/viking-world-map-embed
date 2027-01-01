@@ -392,7 +392,7 @@
       setActivePin(null);
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     }
-    function openLocation(id, pan) {
+    function openLocation(id, pan, full) {
       var loc = byId[id]; if (!loc) return;
       stopJourney();
       if (eraYear !== Infinity && (loc.year || 793) > eraYear) resetEra();
@@ -401,7 +401,7 @@
       setCard({
         cat: CATS[loc.cat] || loc.cat, catClass: 'cat--' + loc.cat,
         title: loc.name, norse: loc.norse, date: loc.date,
-        hook: loc.hook, sum: loc.summary, gem: loc.gem, quote: loc.quote, src: loc.source, collapse: true,
+        hook: loc.hook, sum: loc.summary, gem: loc.gem, quote: loc.quote, src: loc.source, collapse: !full,
         next: (loc.next && byId[loc.next]) ? { label: 'Next stop: ' + byId[loc.next].name + ' →',
           fn: function () { openLocation(loc.next, true); } } : null
       });
@@ -581,7 +581,7 @@
         b.addEventListener('mouseleave', function () { if (!journey) highlightRoute(null); });
         b.addEventListener('click', function () {
           var stage = document.querySelector('.vb-map-stage');
-          if (stage && stage.scrollIntoView) stage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+          if (stage && stage.scrollIntoView) stage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
           startJourney(j.id);
         });
         jbar.appendChild(b);
@@ -781,22 +781,36 @@
       var frac = landFraction(A, B);
       /* River roads only apply in the east (Ladoga, Novgorod, Kyiv, Miklagard, Bulghar, Baghdad).
          In the west a line that cuts across land is still a sea voyage around the coasts:
-         Birka -> Dublin used to be labelled a Dnieper-style river crossing (450 of 666 western pairs). */
+         Birka -> Dublin used to be labelled a Dnieper-style river crossing (450 of 666 western pairs).
+         Miklagard from the west or south is a Mediterranean voyage; only from the Baltic is it the river road.
+         Between Miklagard, the Caspian, al-Shash and Baghdad there is no sailing or convoy figure to give. */
       var eastern = A.lng >= 27 || B.lng >= 27;
-      var byRiver = frac >= 0.2 && eastern;
-      var aroundCoast = frac >= 0.2 && !eastern;
+      var ids = [measure.a.id, loc.id], MIK = 'constantinople-miklagard';
+      var baltic = function (p) { return p.lng >= 8 && p.lat >= 53; };
+      var other = ids[0] === MIK ? B : A;
+      var viaMed = ids.indexOf(MIK) !== -1 && other.lng < 27 && !baltic(other);
+      var south = function (id) { return id === MIK || (byId[id].lon >= 40 && byId[id].lat < 45); };
+      var noEst = south(ids[0]) && south(ids[1]);
+      var byRiver = frac >= 0.2 && eastern && !viaMed && !noEst;
+      var aroundCoast = frac >= 0.2 && (!eastern || viaMed);
       measure.line = L.polyline([A, B], { color: '#3B3630', weight: 2, opacity: .85, dashArray: byRiver ? '1 6' : '2 7', interactive: false }).addTo(map);
       var head = '⚓ <strong>' + measure.a.name + ' → ' + loc.name + '</strong>: ' +
         '≈ ' + Math.round(km).toLocaleString('en') + ' km (' + Math.round(nm).toLocaleString('en') + ' NM) as the raven flies.';
       var body;
-      if (byRiver) {
+      if (noEst) {
+        body = '<br>No sailing time here: this way went overland or across the Caspian Sea.';
+      } else if (byRiver) {
         body = '<br>This crossing runs largely overland. Norse travellers took the <strong>river roads and portages</strong> here, so the real route was longer than the straight line.' +
           '<br>Reckon <strong>~' + days(km / 100) + '–' + days(km / 40) + ' days</strong> by river convoy and portage. ' +
           '<span class="src">The full Dnieper run to Constantinople took several weeks with portages around the rapids (Constantine VII, De Administrando Imperio, c. 950).</span>';
       } else {
-        var fair = km / 290, slow = km / 120;
-        body = '<br>Under sail: <strong>' + (aroundCoast ? 'at least ' : '') + '~' + days(fair) + (Math.round(fair) === Math.round(slow) ? '' : '–' + days(slow)) + ' days</strong>' +
-          ' (fair wind vs. mixed weather &amp; coasting).' +
+        var fair = km / 290, slow = km / 120, slowDays = Math.round(slow);
+        var time;
+        if (slow < 1) time = '<strong>less than a day</strong> (fair wind vs. mixed weather &amp; coasting).';
+        else if (fair < 1) time = '<strong>less than a day</strong> in fair wind, <strong>~' + slowDays + (slowDays === 1 ? ' day' : ' days') + '</strong> in mixed weather &amp; coasting.';
+        else time = '<strong>' + (aroundCoast ? 'at least ' : '') + '~' + days(fair) + (Math.round(fair) === slowDays ? '' : '–' + days(slow)) + ' days</strong>' +
+          ' (fair wind vs. mixed weather &amp; coasting).';
+        body = '<br>Under sail: ' + time +
           (aroundCoast ? ' The straight line cuts across land, so the real voyage followed the coasts (and rivers, for inland places) and took longer.' : '') +
           ' <span class="src">Speeds from recorded passages: Ohthere c. 890; Landnámabók (Norway→Iceland: 7 days).</span>';
       }
@@ -822,12 +836,16 @@
         ev.preventDefault();
         var id = a.getAttribute('data-vb-goto');
         var stage = document.querySelector('.vb-map-stage');
-        if (stage && stage.scrollIntoView) stage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+        if (stage && stage.scrollIntoView) stage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
         openLocation(id, true);
       });
     });
     var hash = (location.hash || '').replace('#', '');
-    if (hash && byId[hash]) setTimeout(function () { openLocation(hash, true); }, 350);
+    if (hash && byId[hash]) setTimeout(function () {
+      openLocation(hash, true, true);
+      var st = document.querySelector('.vb-map-stage');
+      if (st && !document.body.classList.contains('vb-embed') && window.self === window.top) st.scrollIntoView({ block: 'start' });
+    }, 350);
 
     updateProgress();
 
