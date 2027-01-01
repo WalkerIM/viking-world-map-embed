@@ -231,21 +231,29 @@
     var ARROW_SVG = '<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 1.5 L9 6 L2.5 10.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     (DATA.journeys || []).forEach(function (j) {
       var col = journeyColor(j.id);
-      var pts = j.waypoints.map(function (w) { return [w.lat, w.lon]; });
-      var line = L.polyline(pts,
+      var line = L.polyline([],
         { color: col, weight: 2.2, opacity: .8, className: 'vb-route-line', interactive: true });
       line.bindTooltip('⛵ ' + j.name + ': click to sail', { className: 'vb-mk-tip', sticky: true });
       line.on('click', function () { startJourney(j.id); });
       line.on('mouseover', function () { highlightRoute(j.id); });
       line.on('mouseout', function () { if (!journey) highlightRoute(null); });
-      line.addTo(routesLayer);
-      journeyLines[j.id] = line;
       /* the same journeys are buttons above the map: keep the lines out of the Tab order */
       line.on('add', function () { var e = line.getElement(); if (e) e.setAttribute('tabindex', '-1'); });
-      if (line.getElement()) line.getElement().setAttribute('tabindex', '-1');
-      /* direction chevrons — Mercator preserves angles, so a bearing computed at one
-         zoom stays correct at every zoom */
+      journeyLines[j.id] = line;
+      drawRoute(j, j.waypoints.length);
+    });
+    /* the line and its direction chevrons through the first n waypoints; n = 0 takes the route off the map */
+    function drawRoute(j, n) {
+      var line = journeyLines[j.id];
+      if (line._vbN === n) return;
+      line._vbN = n;
+      (journeyArrows[j.id] || []).forEach(function (m) { routesLayer.removeLayer(m); });
       journeyArrows[j.id] = [];
+      if (!n) { routesLayer.removeLayer(line); return; }
+      var pts = j.waypoints.slice(0, n).map(function (w) { return [w.lat, w.lon]; });
+      line.setLatLngs(pts);
+      if (!routesLayer.hasLayer(line)) routesLayer.addLayer(line);
+      /* Mercator preserves angles, so a bearing computed at one zoom stays correct at every zoom */
       var Z = 5;
       var proj = pts.map(function (p) { return map.project(L.latLng(p[0], p[1]), Z); });
       var segs = [], total = 0;
@@ -260,12 +268,29 @@
         var ll = map.unproject(L.point(P.x + (Q.x - P.x) * f, P.y + (Q.y - P.y) * f), Z);
         var am = L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({
           className: 'vb-rt-arrowwrap',
-          html: '<span class="vb-rt-arrow" style="color:' + col + ';transform:rotate(' + ang.toFixed(1) + 'deg)">' + ARROW_SVG + '</span>',
+          html: '<span class="vb-rt-arrow" style="color:' + journeyColor(j.id) + ';transform:rotate(' + ang.toFixed(1) + 'deg)">' + ARROW_SVG + '</span>',
           iconSize: [12, 12], iconAnchor: [6, 6] }) });
         am.addTo(routesLayer);
         journeyArrows[j.id].push(am);
       }
-    });
+    }
+    function placeAt(wp) { /* the place on the map that a journey stop stands on, if any */
+      return DATA.locations.find(function (l) { return Math.abs(l.lat - wp.lat) < 0.02 && Math.abs(l.lon - wp.lon) < 0.02; });
+    }
+    /* how many waypoints of a route exist in a year: up to the last stop before the first one still to come.
+       A stop without a place on the map takes the year of the stop before it */
+    function routeLength(j, year) {
+      var y = j.year || 793, stops = 0, n = 0;
+      if (y > year) return 0;
+      for (var k = 0; k < j.waypoints.length; k++) {
+        if (j.waypoints[k].shaping) continue;
+        var p = placeAt(j.waypoints[k]);
+        if (p) y = p.year || 793;
+        if (y > year) break;
+        stops++; n = k + 1;
+      }
+      return stops < 2 ? 0 : n;
+    }
     routesLayer.addTo(map);
     /* hovering a line or its chip lifts that journey and fades the rest */
     function highlightRoute(jid) {
@@ -295,6 +320,13 @@
         (PIN_GLYPH[cat] || '').split('{C}').join(col) +
         '</svg></span>';
     }
+    /* pins catch taps a little beside them too, which can cover the pin next door: the drawn pin under the finger wins */
+    function tappedPlace(e) {
+      if (!e || !(e.clientX || e.clientY) || !document.elementsFromPoint) return null;
+      var mk = document.elementsFromPoint(e.clientX, e.clientY).find(function (n) { return n.closest('.vb-mk'); });
+      var wrap = mk && mk.closest('.vb-mk-wrap');
+      return wrap ? wrap._vbLoc : null;
+    }
     DATA.locations.forEach(function (loc) {
       byId[loc.id] = loc;
       var explored = getExplored().indexOf(loc.id) !== -1;
@@ -307,11 +339,12 @@
       m.bindTooltip(loc.name, { className: 'vb-mk-tip', direction: 'top', offset: [0, -30] });
       m.on('add', function () {
         var e = m.getElement();
-        if (e) { e.setAttribute('role', 'button'); e.setAttribute('aria-label', loc.name); }
+        if (e) { e.setAttribute('role', 'button'); e.setAttribute('aria-label', loc.name); e._vbLoc = loc; }
       });
-      m.on('click', function () {
-        if (measure.on) { measurePick(loc); return; }
-        openLocation(loc.id, true);
+      m.on('click', function (ev) {
+        var hit = tappedPlace(ev.originalEvent) || loc;
+        if (measure.on) { measurePick(hit); return; }
+        openLocation(hit.id, true);
       });
       /* keyboard: Enter or Space on a pin opens it and moves focus into the card; a mouse click never moves focus */
       m.on('keydown', function (ev) {
@@ -341,7 +374,7 @@
       });
     }
     map.on('zoomend', updateCityLabels);
-    map.on('zoomend', function () { southPad(); });
+    map.on('zoomend', function () { updateAlso(map.getZoom()); southPad(); });
     updateCityLabels();
     updateRegionLabels();
 
@@ -369,11 +402,47 @@
     }
     if (cardCols) cardCols.addEventListener('scroll', updateMore, { passive: true });
     map.on('resize', updateMore);
+    /* pins closer than a fingertip to the open one: they are named in its card, so they can be reached without zooming in */
+    function updateAlso(z) {
+      var row = card && card.querySelector('.also');
+      if (!card || (!row && !cardCols)) return;
+      if (!row) {
+        row = document.createElement('p'); row.className = 'also'; row.hidden = true;
+        (card.querySelector('.c1') || cardCols).appendChild(row);
+      }
+      var loc = !journey && !card.classList.contains('is-measure') && byId[activePinId], near = [];
+      if (loc) {
+        var at = map.project([loc.lat, loc.lon], z);
+        near = DATA.locations.filter(function (l) { return l !== loc && groups[l.cat] && map.hasLayer(groups[l.cat]) && groups[l.cat].hasLayer(markers[l.id]); })
+          .map(function (l) { return { l: l, d: map.project([l.lat, l.lon], z).distanceTo(at) }; })
+          .filter(function (n) { return n.d < 24; })
+          .sort(function (a, b) { return a.d - b.d; }).slice(0, 3);
+      }
+      /* same names as before: the buttons stay, and so do the focus and a tap in progress */
+      var key = near.map(function (n) { return n.l.id; }).join();
+      if (row._vbKey === key && row.hidden === !key) return;
+      row._vbKey = key;
+      row.hidden = !key;
+      row.textContent = near.length ? 'Also here: ' : '';
+      near.forEach(function (n, i) {
+        if (i) row.appendChild(document.createTextNode(' · '));
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = n.l.name;
+        b.addEventListener('click', function () {
+          openLocation(n.l.id, true);
+          card.setAttribute('tabindex', '-1'); card.focus({ preventScroll: true }); /* this button is gone now */
+        });
+        row.appendChild(b);
+      });
+      updateMore();
+      southPad(z, true); /* the card may have changed its height */
+    }
     function setCard(f) {
       /* f: {cat, catClass, title, norse, date, hook, sum, gem, quote:{text,by,url}, src:{title,url}, next:{label,fn},
          foot:[{label,fn,cls}] = extra buttons in the bottom row, before .next} */
       if (!card) return;
       endCardMeasure();
+      var also = card.querySelector('.also'); if (also) also.hidden = true; /* openLocation fills it again */
       var catEl = card.querySelector('.cat');
       catEl.textContent = f.cat || ''; catEl.className = 'cat ' + (f.catClass || '');
       var titleEl = card.querySelector('.vb-map-card__title') || card.querySelector('h3');
@@ -429,7 +498,7 @@
         more.addEventListener('click', function () { card.classList.remove('is-collapsed'); updateMore(); southPad(); });
         if (cardCols) cardCols.appendChild(more);
       }
-      var phone = window.matchMedia && matchMedia('(max-width:720px)').matches;
+      var phone = window.matchMedia && matchMedia('(max-width:720px), (max-height:520px)').matches;
       card.classList.toggle('is-collapsed', !!(phone && f.collapse && (f.sum || f.gem || f.quote)));
       card.classList.add('is-open');
       if (cardCols) cardCols.scrollTop = 0;
@@ -448,6 +517,13 @@
         if (el2) { var s2 = el2.querySelector('.vb-mk'); if (s2) s2.classList.add('is-active'); }
         markers[id].setZIndexOffset(300);
       }
+    }
+    /* one thing at a time: a place, a journey, the timeline playing or measuring; starting one ends the others */
+    function setMode(name) {
+      if (name !== 'era') stopEraPlay();
+      stopJourney();
+      if (measure.on) measureReset(false);
+      if (name === 'era' || name === 'measure') { kbPin = null; closeCard(); } /* focus stays on the button just pressed */
     }
     var kbPin = null; /* id of the pin that gets focus back when a card opened from the keyboard closes */
     function dismissCard() { stopJourney(); closeCard(); }
@@ -471,7 +547,7 @@
     }
     function openLocation(id, pan, full) {
       var loc = byId[id]; if (!loc) return;
-      stopJourney();
+      setMode('place');
       if (eraYear !== Infinity && (loc.year || 793) > eraYear) resetEra();
       var grp = groups[loc.cat];
       if (grp && !map.hasLayer(grp)) { grp.addTo(map); syncFilterButtons(); }
@@ -487,6 +563,7 @@
       var mk = markers[id] && markers[id].getElement();
       if (mk) { var s = mk.querySelector('.vb-mk'); if (s) s.classList.add('is-explored'); }
       setActivePin(id);
+      updateAlso(pan ? Math.max(map.getZoom(), 4.5) : map.getZoom()); /* as it will be after the flight; before it, so the card has its final height */
       if (pan) focusOn(loc.lat, loc.lon, 4.5);
       try { history.replaceState(null, '', '#' + id); } catch (e) { location.hash = id; }
     }
@@ -615,10 +692,8 @@
       if (journey.paused) journey.pausedAt = performance.now(); /* Back or Next while paused: still paused, at the new stop */
       focusOn(wp.lat, wp.lon, 4.5);
       /* mark real locations along the journey as explored */
-      Object.keys(byId).forEach(function (id) {
-        var loc = byId[id];
-        if (Math.abs(loc.lat - wp.lat) < 0.02 && Math.abs(loc.lon - wp.lon) < 0.02) addExplored(id);
-      });
+      var at = placeAt(wp);
+      if (at) addExplored(at.id);
     }
 
     function tickJourney(now) {
@@ -653,7 +728,8 @@
       var j = (DATA.journeys || []).find(function (x) { return x.id === jid; });
       if (!j || !j.waypoints || j.waypoints.length < 2) return;
       if (journey && journey.j.id === jid) { stopJourney(); closeCard(); return; } /* toggle off */
-      stopJourney();
+      setMode('journey');
+      if (eraYear !== Infinity) resetEra(); /* the whole route, not the part the slider left */
       kbPin = null; /* the journey takes over the card: Esc no longer returns to the pin opened before it */
       if (!map.hasLayer(routesLayer)) { routesLayer.addTo(map); syncFilterButtons(); }
       var wp0 = j.waypoints[0];
@@ -727,6 +803,7 @@
         }
         syncFilterButtons();
         updateRegionLabels();
+        updateAlso(map.getZoom());
       });
     });
     syncFilterButtons();
@@ -746,15 +823,13 @@
         else if (g.hasLayer(m)) g.removeLayer(m);
       });
       (DATA.journeys || []).forEach(function (j) {
-        var line = journeyLines[j.id]; if (!line) return;
-        var vis = full || (j.year || 793) <= eraYear;
-        [line].concat(journeyArrows[j.id] || []).forEach(function (ly) {
-          if (vis) { if (!routesLayer.hasLayer(ly)) routesLayer.addLayer(ly); }
-          else if (routesLayer.hasLayer(ly)) routesLayer.removeLayer(ly);
-        });
-        if (!vis && journey && journey.j.id === j.id) { stopJourney(); closeCard(); }
+        var n = full ? j.waypoints.length : routeLength(j, eraYear);
+        drawRoute(j, n);
+        if (n < j.waypoints.length && journey && journey.j.id === j.id) dismissCard();
       });
+      highlightRoute(journey ? journey.j.id : null); /* lines drawn again get their faded chevrons back */
       updateRegionLabels();
+      updateAlso(map.getZoom());
       if (eraLabel) {
         eraLabel.innerHTML = full
           ? '⏳ Full Viking Age: 793–1066 AD'
@@ -801,11 +876,13 @@
       eraPlayBtn.dataset.vbWired = '1';
       eraPlayBtn.addEventListener('click', function () {
         if (eraPlay.timer) { stopEraPlay(); return; }
-        stopJourney(); closeCard();
+        setMode('era');
         eraPlayBtn.innerHTML = '&#9646;&#9646;';
         eraPlayBtn.setAttribute('aria-pressed', 'true');
-        eraPlay.start = performance.now();
-        if (eraInput) { eraInput.value = ERA_MIN; eraYear = ERA_MIN; applyEra(); }
+        /* goes on from the year on the slider; from the start only when that is the end */
+        var y = eraInput && +eraInput.value < ERA_MAX ? +eraInput.value : ERA_MIN;
+        eraPlay.start = performance.now() - ERA_PLAY_MS * (y - ERA_MIN) / (ERA_MAX - ERA_MIN);
+        if (eraInput) { eraInput.value = y; eraYear = y; applyEra(); }
         eraPlay.timer = setInterval(tickEraPlay, 120);
       });
     }
@@ -975,7 +1052,7 @@
       measureBtn.addEventListener('click', function () {
         if (measure.on) { if (measureInCard) closeCard(); else measureReset(false); return; }
         kbPin = null; /* focus stays on this button, not on the pin of the card it closes */
-        stopJourney(); closeCard();
+        setMode('measure');
         measure.on = true;
         measureBtn.setAttribute('aria-pressed', 'true');
         measureHint('⚓ Pick a starting place on the map.');
