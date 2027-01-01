@@ -186,7 +186,7 @@
     map.on('zoomend moveend resize', updateRegionLabels);
 
     /* ---- explored (localStorage) ---- */
-    var byId = {}, markers = {}, groups = {};
+    var byId = Object.create(null), markers = {}, groups = {}; /* byId is asked with words from the address bar: "constructor" must find nothing */
     function getExplored() {
       try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch (e) { return []; }
     }
@@ -411,7 +411,7 @@
         row = document.createElement('p'); row.className = 'also'; row.hidden = true;
         (card.querySelector('.c1') || cardCols).appendChild(row);
       }
-      var loc = !journey && !card.classList.contains('is-measure') && byId[activePinId], near = [];
+      var loc = openPlace(), near = [];
       if (loc) {
         var at = map.project([loc.lat, loc.lon], z);
         near = DATA.locations.filter(function (l) { return l !== loc && groups[l.cat] && map.hasLayer(groups[l.cat]) && groups[l.cat].hasLayer(markers[l.id]); })
@@ -438,9 +438,75 @@
       updateMore();
       southPad(z, true); /* the card may have changed its height */
     }
+    /* the address people share is always the main page, from the embed too */
+    var PAGE_URL = 'https://vikingsbrand.co/pages/viking-world-map';
+    function selectAll(box) { box.select(); try { box.setSelectionRange(0, box.value.length); } catch (e) {} } /* older iPhones ignore select() on a read-only field */
+    /* resolves only when the text is really on the clipboard. Inside someone else's iframe the browser
+       refuses navigator.clipboard, so the old way is tried next: from the given field, or from a hidden one */
+    function copyText(text, field) {
+      var old = function () {
+        var was = document.activeElement, box = field, ok = false;
+        if (!box) {
+          box = document.createElement('textarea');
+          box.value = text; box.readOnly = true; box.tabIndex = -1;
+          box.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px';
+          (card || document.body).appendChild(box);
+        }
+        box.focus({ preventScroll: true }); selectAll(box);
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        if (!field) { box.parentNode.removeChild(box); if (was && was.focus) was.focus({ preventScroll: true }); }
+        return ok ? Promise.resolve() : Promise.reject(new Error('copy'));
+      };
+      try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(old); } catch (e) {}
+      return old();
+    }
+    function copyLinkButton(link) {
+      var b = document.createElement('button'), t = document.createElement('span'), back = 0;
+      b.type = 'button'; b.className = 'vb-foot-btn vb-foot-btn--copy';
+      b.title = 'Copy link';
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+        '<path d="M10 14a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.2 1.2"/><path d="M14 10a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.2-1.2"/></svg>';
+      t.className = 't'; t.setAttribute('aria-live', 'polite'); t.textContent = 'Copy link';
+      b.appendChild(t);
+      b.addEventListener('click', function () {
+        copyText(PAGE_URL + link).then(function () {
+          t.textContent = 'Link copied'; b.classList.add('is-said');
+          clearTimeout(back);
+          back = setTimeout(function () { t.textContent = 'Copy link'; b.classList.remove('is-said'); }, 2000);
+        }, function () { if (b.parentNode) copyFail(b.parentNode, PAGE_URL + link); });
+      });
+      return b;
+    }
+    /* copying refused: the row shows the link, selected, until the reader leaves it */
+    function copyFail(foot, url) {
+      endCopyFail();
+      if (journey) pauseJourney(); /* the next stop would take the link away */
+      var p = document.createElement('label'), box = document.createElement('input');
+      p.className = 'vb-copyfail'; p.textContent = 'Press Ctrl+C to copy the link.';
+      box.type = 'text'; box.readOnly = true; box.value = url;
+      box.addEventListener('blur', function () { setTimeout(endCopyFail, 0); });
+      p.appendChild(box); foot.appendChild(p); foot.classList.add('is-copyfail');
+      box.focus({ preventScroll: true }); selectAll(box);
+      updateMore(); southPad();
+    }
+    function endCopyFail() {
+      var p = card && card.querySelector('.vb-copyfail'); if (!p) return;
+      p.parentNode.classList.remove('is-copyfail');
+      p.parentNode.removeChild(p);
+      updateMore();
+    }
+    function setHash(h) { try { history.replaceState(null, '', h || location.pathname + location.search); } catch (e) { if (h) location.hash = h; } }
+    /* "#dublin" or "#journey-great-heathen-army"; anything else in the address (#viking-quiz) is not ours */
+    function hashTarget() {
+      var h = (location.hash || '').slice(1), jid = h.indexOf('journey-') === 0 ? h.slice(8) : '';
+      if (byId[h]) return { place: h };
+      if (jid && DATA.journeys.some(function (j) { return j.id === jid; })) return { journey: jid };
+      return null;
+    }
     function setCard(f) {
       /* f: {cat, catClass, title, norse, date, hook, sum, gem, quote:{text,by,url}, src:{title,url}, next:{label,fn},
-         foot:[{label,fn,cls}] = extra buttons in the bottom row, before .next} */
+         foot:[{label,fn,cls}] = extra buttons in the bottom row, before .next,
+         link: '#…' = what "Copy link" at the end of the row adds to the page address} */
       if (!card) return;
       endCardMeasure();
       var also = card.querySelector('.also'); if (also) also.hidden = true; /* openLocation fills it again */
@@ -487,7 +553,13 @@
           foot.insertBefore(b, next);
           if (had === b.className) b.focus({ preventScroll: true });
         });
-        foot.style.display = (f.next || (f.foot || []).length) ? '' : 'none';
+        endCopyFail();
+        if (f.link) {
+          var cb = copyLinkButton(f.link);
+          foot.appendChild(cb);
+          if (had.indexOf('vb-foot-btn--copy') > -1) cb.focus({ preventScroll: true }); /* it may still have said "Link copied" */
+        }
+        foot.style.display = (f.next || f.link || (f.foot || []).length) ? '' : 'none';
         if (had && !foot.contains(document.activeElement) && f.next) next.focus({ preventScroll: true });
       }
       /* phones: a place card opens collapsed (title, date, hook) so the map stays visible;
@@ -500,6 +572,7 @@
         if (cardCols) cardCols.appendChild(more);
       }
       var phone = window.matchMedia && matchMedia('(max-width:720px), (max-height:520px)').matches;
+      card.classList.toggle('is-journey', /cat--journey/.test(f.catClass || ''));
       card.classList.toggle('is-collapsed', !!(phone && f.collapse && (f.sum || f.gem || f.quote)));
       card.classList.add('is-open');
       if (cardCols) cardCols.scrollTop = 0;
@@ -518,6 +591,19 @@
         if (el2) { var s2 = el2.querySelector('.vb-mk'); if (s2) s2.classList.add('is-active'); }
         markers[id].setZIndexOffset(300);
       }
+      syncStart();
+    }
+    /* the place whose card is open, or nothing (a journey and the measure card are not a place) */
+    function openPlace() { return !journey && card && !card.classList.contains('is-measure') && byId[activePinId] || null; }
+    /* embed code: "Start at: Dublin" while a place is open. Ticked, the code opens there; otherwise it is the code from the page */
+    var embedTxt = document.querySelector('[data-vb="map-embed-code"]'), embedCode = embedTxt && embedTxt.defaultValue; /* not .value: after a reload the browser may put the edited code back */
+    var startRow = embedTxt && document.querySelector('[data-vb="embed-start"]'), startBox = startRow && startRow.querySelector('input');
+    function syncStart() {
+      if (!startBox) return;
+      var loc = openPlace();
+      startRow.hidden = !loc;
+      if (loc) startRow.querySelector('b').textContent = loc.name; else startBox.checked = false;
+      embedTxt.value = loc && startBox.checked ? embedCode.replace('https://map.vikingsbrand.co/"', 'https://map.vikingsbrand.co/#' + loc.id + '"') : embedCode;
     }
     /* one thing at a time: a place, a journey, the timeline playing or measuring; starting one ends the others */
     function setMode(name) {
@@ -544,7 +630,7 @@
       if (card) card.classList.remove('is-open');
       southPad();
       setActivePin(null);
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      if (hashTarget()) setHash('');
     }
     function openLocation(id, pan, full) {
       var loc = byId[id]; if (!loc) return;
@@ -555,7 +641,7 @@
       setCard({
         cat: CATS[loc.cat] || loc.cat, catClass: 'cat--' + loc.cat,
         title: loc.name, norse: loc.norse, date: loc.date,
-        hook: loc.hook, sum: loc.summary, gem: loc.gem, quote: loc.quote, src: loc.source, collapse: !full,
+        hook: loc.hook, sum: loc.summary, gem: loc.gem, quote: loc.quote, src: loc.source, collapse: !full, link: '#' + id,
         next: (loc.next && byId[loc.next]) ? { label: 'Next stop: ' + byId[loc.next].name + ' →',
           fn: function () { openLocation(loc.next, true); } } : null
       });
@@ -566,7 +652,7 @@
       setActivePin(id);
       updateAlso(pan ? Math.max(map.getZoom(), 4.5) : map.getZoom()); /* as it will be after the flight; before it, so the card has its final height */
       if (pan) focusOn(loc.lat, loc.lon, 4.5);
-      try { history.replaceState(null, '', '#' + id); } catch (e) { location.hash = id; }
+      setHash('#' + id);
     }
     if (card) card.querySelector('.close').addEventListener('click', dismissCard);
 
@@ -647,7 +733,7 @@
       var glyph = j.mode === 'land' ? '⚑' : '⛵';
       setCard({
         cat: glyph + ' Journey · stop ' + stopNumber(j, i) + ' of ' + totalStops(j), catClass: 'cat--journey',
-        title: j.name, date: j.date, hook: wp.label, sum: wp.narration, foot: foot,
+        title: j.name, date: j.date, hook: wp.label, sum: wp.narration, foot: foot, link: '#journey-' + j.id,
         next: { label: last ? 'End journey ✕' : 'Next ▸',
           fn: function () { last ? (stopJourney(), closeCard(), resetView()) : jumpToWaypoint(nextStopIndex(j, i)); } }
       });
@@ -736,11 +822,13 @@
       var wp0 = j.waypoints[0];
       var mk = L.marker([wp0.lat, wp0.lon], { icon: j.mode === 'land' ? ravenIcon : shipIcon, interactive: false, keyboard: false, zIndexOffset: 400 }).addTo(map);
       journey = { j: j, seg: 0, segDur: 0, segStart: 0, dwellUntil: 0, shipMk: mk, raf: null };
+      setActivePin(null); /* the card is the journey's now */
       highlightRoute(jid);
       if (j.waypoints[1]) steerShipEl(mk, L.latLng(wp0.lat, wp0.lon), L.latLng(j.waypoints[1].lat, j.waypoints[1].lon));
       arriveAt(0);
       journey.raf = requestAnimationFrame(tickJourney);
       syncJourneyButtons();
+      setHash('#journey-' + jid);
     }
     function stopJourney() {
       if (!journey) return;
@@ -1052,6 +1140,7 @@
       if (!measureInCard) return;
       card.classList.remove('is-collapsed');
       card.classList.add('is-measure', 'is-open');
+      syncStart();
       measureOut.scrollTop = 0;
       southPad();
     }
@@ -1173,25 +1262,41 @@
         openLocation(id, true);
       });
     });
-    var hash = (location.hash || '').replace('#', '');
-    if (hash && byId[hash]) setTimeout(function () {
-      openLocation(hash, true, true);
+    function openHash() {
+      var to = hashTarget(); if (!to) return;
+      if (to.place) openLocation(to.place, true, true);
+      else if (!journey || journey.j.id !== to.journey) startJourney(to.journey); /* the same link again: sail on */
       var st = document.querySelector('.vb-map-stage');
       if (st && !document.body.classList.contains('vb-embed') && window.self === window.top) st.scrollIntoView({ block: 'start' });
-    }, 350);
+    }
+    if (hashTarget()) setTimeout(openHash, 350);
+    window.addEventListener('hashchange', openHash);
 
     updateProgress();
 
-    /* ---- embed code copy ---- */
-    var embedBtn = document.querySelector('[data-vb="map-embed-copy"]');
-    var embedTxt = document.querySelector('[data-vb="map-embed-code"]');
-    if (embedBtn && embedTxt) embedBtn.addEventListener('click', function () {
-      embedTxt.focus();
-      embedTxt.select();
-      try { embedTxt.setSelectionRange(0, embedTxt.value.length); } catch (e) {}
-      try { navigator.clipboard ? navigator.clipboard.writeText(embedTxt.value) : document.execCommand('copy'); } catch (e) {}
-      embedBtn.textContent = 'COPIED ✓';
-      setTimeout(function () { embedBtn.textContent = 'COPY EMBED CODE'; }, 1600);
+    /* ---- "Use this map": copy the embed code or the source line ---- */
+    function copyButton(btn, box) {
+      if (!btn || !box) return;
+      var says = btn.textContent, back = 0;
+      function say(t, ms) { btn.textContent = t; clearTimeout(back); back = setTimeout(function () { btn.textContent = says; }, ms); }
+      btn.addEventListener('click', function () {
+        box.focus();
+        selectAll(box);
+        copyText(box.value, box).then(function () { say('COPIED ✓', 1600); }, function () { say('Press Ctrl+C', 4000); });
+      });
+    }
+    copyButton(document.querySelector('[data-vb="map-embed-copy"]'), embedTxt);
+    copyButton(document.querySelector('[data-vb="map-link-copy"]'), document.querySelector('[data-vb="map-link-text"]'));
+    if (startBox) { startBox.addEventListener('change', syncStart); syncStart(); }
+
+    /* ---- embed: the credit link leads to the place that is open. Only for the click itself; the line people copied stays as it is ---- */
+    var credit = document.body.classList.contains('vb-embed') && document.querySelector('.vb-map-attrib a');
+    if (credit) ['click', 'auxclick'].forEach(function (ev) {
+      credit.addEventListener(ev, function () {
+        var loc = openPlace(), plain = credit.getAttribute('href'); if (!loc) return;
+        credit.href = plain.split('#')[0] + '#' + loc.id;
+        setTimeout(function () { credit.setAttribute('href', plain); }, 0);
+      });
     });
 
     window.VBMap = { map: map, open: openLocation, sail: startJourney, stop: stopJourney };

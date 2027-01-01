@@ -12,3 +12,6 @@ Embed it anywhere:
 ```
 
 Free for teachers, writers and history sites with the attribution link above.
+
+To open the map at a place, add its id to the address in `src`: `https://map.vikingsbrand.co/#<id>`, for example https://map.vikingsbrand.co/#jorvik-york .
+The id is the end of the link that "Copy link" gives on the place's card.

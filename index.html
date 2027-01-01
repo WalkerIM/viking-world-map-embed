@@ -46,6 +46,16 @@
   </div>
 
   <div class="vb-map-stage">
+    <p class="vb-map-fallback" hidden>The map needs JavaScript. Read all 48 places on <a href="https://vikingsbrand.co/pages/viking-world-map" target="_blank" rel="noopener">vikingsbrand.co</a></p>
+    <noscript><style>.vb-map-wrap .vb-map-fallback { display:block; } .vb-map-wrap .vb-map-tools, .vb-map-wrap .vb-map-filters, .vb-map-wrap .vb-map-find, .vb-map-wrap .vb-map-journeybar, .vb-map-wrap .vb-map-erabar, .vb-map-wrap .vb-map-fsbtn, .vb-map-wrap .vb-map-measurebtn, .vb-map-wrap .vb-map-rose, .vb-map-wrap .vb-map-vignette, .vb-map-wrap .vb-map-progress, .vb-map-wrap #vb-map, .vb-map-wrap [data-vb="map-embed-copy"], .vb-map-wrap [data-vb="map-link-copy"], .vb-map-wrap [data-vb-goto] { display:none; }</style></noscript>
+    <script>
+      /* a script was blocked or broke: say so instead of leaving an empty frame and dead buttons */
+      window.addEventListener('load', function () {
+        if (window.VBMap) return;
+        document.querySelector('.vb-map-fallback').hidden = false;
+        document.querySelector('.vb-map-wrap').classList.add('vb-map-failed');
+      });
+    </script>
     <div id="vb-map" role="application" aria-label="Interactive map of the Viking world" data-vb-serpent="assets/vb-sea-serpent.png" data-vb-whale="assets/vb-sea-whale.png"></div>
     <button type="button" class="vb-map-measurebtn" data-vb="measure" aria-pressed="false" aria-label="Measure a voyage" title="Measure a voyage">&#9875;</button>
     <div class="vb-map-vignette" aria-hidden="true"></div>
