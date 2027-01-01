@@ -72,7 +72,8 @@ body.vb-embed { margin:0; background:#faf6ec; }
   mask-image: linear-gradient(90deg, #000 93%, transparent); }
 .vb-embed .vb-map-rose { width:64px; height:64px; right:12px; top:12px; }
 /* embed card: compact single-column sheet — the short iframe can't afford the 3-col desktop grid */
-.vb-embed .vb-map-card { max-height:44%; overflow-y:auto; padding:10px 16px 10px; }
+.vb-embed .vb-map-card { max-height:44%; padding:10px 16px 8px; }
+.vb-embed .vb-map-card.is-collapsed { max-height:56%; } /* short by nature: keeps "Read the full story" whole above the bottom row */
 .vb-embed .vb-map-card .cols { display:flex; flex-direction:column; }
 .vb-embed .vb-map-card .c1, .vb-embed .vb-map-card .c2, .vb-embed .vb-map-card .c3 { display:contents; }
 .vb-embed .vb-map-card .cat  { order:1; align-self:flex-start; }
@@ -85,7 +86,12 @@ body.vb-embed { margin:0; background:#faf6ec; }
 .vb-embed .vb-map-card .q    { order:8; margin-bottom:6px; }
 .vb-embed .vb-map-card .q .qt { font-size:12px; }
 .vb-embed .vb-map-card .src  { order:9; margin-bottom:6px; }
-.vb-embed .vb-map-card .next { order:10; align-self:flex-start; }
+@media (min-width:600px) { /* wide embed, low card: label and date share a row, so more of the text shows */
+  .vb-embed .vb-map-card .cols { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:10px; align-items:center; }
+  .vb-embed .vb-map-card .cols > * > * { grid-column:1 / -1; }
+  .vb-embed .vb-map-card .cols .cat { grid-column:1; }
+  .vb-embed .vb-map-card .cols .date { grid-column:2; order:1; margin:0 0 6px; }
+}
 .vb-map-attrib { text-align:center; font-size:12px; padding:9px 0 11px; margin:0; color:var(--vb-muted); }
 .vb-map-attrib a { color:var(--vb-accent); font-weight:600; }
 .vb-map-poster { font-size:14px; margin:14px 0 0; }
@@ -240,8 +246,20 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
 .vb-map-card { position:absolute; bottom:0; left:0; right:0; z-index:500; width:100%;
   background:var(--vb-parch); border-top:1px solid var(--vb-line); border-radius:0 0 13px 13px;
   box-shadow: 0 -10px 30px rgba(28,26,23,.22); padding:18px 22px 16px; display:none; }
-.vb-map-card.is-open { display:block; }
-.vb-map-card .cols { display:block; }
+/* the text scrolls inside .cols; the bottom row (Next stop, journey buttons) never scrolls away */
+.vb-map-card.is-open { display:flex; flex-direction:column; }
+.vb-map-card .cols { display:block; flex:0 1 auto; min-height:0; overflow-y:auto; margin-right:22px; }
+.vb-map-card .cols.has-more { -webkit-mask-image:linear-gradient(#000 calc(100% - 28px), transparent);
+  mask-image:linear-gradient(#000 calc(100% - 28px), transparent); }
+.vb-map-card__foot { flex:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px;
+  margin-top:8px; padding-top:8px; border-top:1px solid var(--vb-line); }
+.vb-foot-btn { font:inherit; font-size:12.5px; font-weight:600; line-height:1.2; cursor:pointer; padding:7px 13px;
+  border-radius:999px; border:1px solid var(--vb-line); background:#fff; color:var(--vb-ink); }
+.vb-foot-btn:hover { background:var(--vb-bone); }
+@media (max-width:640px) { /* last stop of a journey: two rows, not three */
+  .vb-map-card__foot { gap:8px 10px; }
+  .vb-foot-btn--more { order:-1; flex:1 0 100%; }
+}
 @media (min-width:721px){
   .vb-map-card { max-height:47%; padding:14px 20px 12px; }
   .vb-map-card .cols { display:grid; grid-template-columns: 205px minmax(0,1fr) 285px; gap:0 24px; align-items:start; }
@@ -250,7 +268,6 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
   .vb-map-card .gem { font-size:12.5px; line-height:1.5; padding:8px 10px; margin-bottom:8px; }
   .vb-map-card .q .qt { font-size:12.5px; line-height:1.5; }
   .vb-map-card h3, .vb-map-card__title { font-size:19px; }
-  .vb-map-card .c1 .next { margin-top:10px; }
 }
 .vb-map-card .cat { display:inline-block; font-size:10.5px; letter-spacing:.2em; text-transform:uppercase;
   color:#fff; padding:3px 10px; border-radius:999px; margin-bottom:8px; }
@@ -265,8 +282,8 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
 .vb-map-card .q cite { display:block; font-size:12px; color:var(--vb-muted); margin-top:4px; font-style:normal; }
 .vb-map-card .q cite a { color:var(--vb-muted); }
 @media (max-width:720px){
-  .vb-map-card { max-height:42vh; overflow-y:auto; padding-top:12px; border-radius:14px 14px 0 0; }
-  /* flatten the 3 desktop columns so the "next stop" CTA can sit last, after the story */
+  .vb-map-card { max-height:42vh; padding-top:12px; padding-bottom:12px; border-radius:14px 14px 0 0; }
+  /* flatten the 3 desktop columns into one reading order */
   .vb-map-card .cols { display:flex; flex-direction:column; }
   .vb-map-card .c1, .vb-map-card .c2, .vb-map-card .c3 { display:contents; }
   .vb-map-card .cat  { order:1; align-self:flex-start; }
@@ -278,9 +295,7 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
   .vb-map-card .gem  { order:7; }
   .vb-map-card .q    { order:8; }
   .vb-map-card .src  { order:9; }
-  .vb-map-card .next { order:10; align-self:flex-start; }
 }
-@media (min-width:721px){ .vb-map-card { overflow-y:auto; } }
 .vb-map-card h3, .vb-map-card__title { font-family: var(--font-heading-family, inherit); color:var(--vb-ink); font-size:21px; margin:0 0 2px; line-height:1.2; }
 .vb-map-card .norse { font-size:13px; color:var(--vb-muted); margin:0 0 2px; }
 .vb-map-card .norse .rn { font-family:"Noto Sans Runic", serif; color:var(--vb-accent); }
@@ -340,7 +355,7 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
   .vb-map-filters { margin-bottom:8px; }
   .vb-map-journeyhd { font-size:11px; margin-bottom:6px; }
   .vb-map-card.is-collapsed .sum, .vb-map-card.is-collapsed .gem, .vb-map-card.is-collapsed .q,
-  .vb-map-card.is-collapsed .src, .vb-map-card.is-collapsed .next { display:none !important; }
+  .vb-map-card.is-collapsed .src { display:none !important; }
   .vb-map-card.is-collapsed .vb-more { display:inline-block; order:6; align-self:flex-start;
     margin:2px 0 4px; padding:0 0 1px; background:none; border:none; border-bottom:1px solid currentColor;
     color:var(--vb-accent); font-size:12.5px; letter-spacing:.1em; text-transform:uppercase; font-weight:700; cursor:pointer; }

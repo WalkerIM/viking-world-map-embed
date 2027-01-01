@@ -48,6 +48,7 @@
       map.setMinZoom(Math.min(Math.max(3, cover), 7));
       if (map.getZoom() < map.getMinZoom()) map.setZoom(map.getMinZoom());
     }
+    function resetView() { map.fitBounds([[36, -25], [70, 40]], { animate: !reduceMotion }); }
     map.fitBounds([[36, -25], [70, 40]]);
     clampMinZoom();
     map.on('resize', clampMinZoom);
@@ -221,6 +222,9 @@
       line.on('mouseout', function () { if (!journey) highlightRoute(null); });
       line.addTo(routesLayer);
       journeyLines[j.id] = line;
+      /* the same journeys are buttons above the map: keep the lines out of the Tab order */
+      line.on('add', function () { var e = line.getElement(); if (e) e.setAttribute('tabindex', '-1'); });
+      if (line.getElement()) line.getElement().setAttribute('tabindex', '-1');
       /* direction chevrons — Mercator preserves angles, so a bearing computed at one
          zoom stays correct at every zoom */
       journeyArrows[j.id] = [];
@@ -291,6 +295,16 @@
         if (measure.on) { measurePick(loc); return; }
         openLocation(loc.id, true);
       });
+      /* keyboard: Enter or Space on a pin opens it and moves focus into the card; a mouse click never moves focus */
+      m.on('keydown', function (ev) {
+        var k = ev.originalEvent; if (k.keyCode !== 13 && k.keyCode !== 32) return;
+        k.preventDefault();
+        if (measure.on) { measurePick(loc); return; }
+        openLocation(loc.id, true);
+        if (!card) return;
+        kbPin = loc.id;
+        card.setAttribute('tabindex', '-1'); card.focus({ preventScroll: true });
+      });
       m.addTo(groups[loc.cat] || map);
       markers[loc.id] = m;
     });
@@ -325,8 +339,20 @@
 
     /* ---- info card ---- */
     var card = document.querySelector('[data-vb="map-card"]');
+    var cardCols = card && card.querySelector('.cols');
+    /* the story scrolls inside .cols: fade its bottom edge while there is more text below,
+       and let the keyboard reach it (arrow keys scroll a focused box) */
+    function updateMore() {
+      if (!cardCols) return;
+      cardCols.classList.toggle('has-more', cardCols.scrollTop + cardCols.clientHeight < cardCols.scrollHeight - 2);
+      if (cardCols.scrollHeight > cardCols.clientHeight + 2) cardCols.setAttribute('tabindex', '0');
+      else cardCols.removeAttribute('tabindex');
+    }
+    if (cardCols) cardCols.addEventListener('scroll', updateMore, { passive: true });
+    map.on('resize', updateMore);
     function setCard(f) {
-      /* f: {cat, catClass, title, norse, date, hook, sum, gem, quote:{text,by,url}, src:{title,url}, next:{label,fn}} */
+      /* f: {cat, catClass, title, norse, date, hook, sum, gem, quote:{text,by,url}, src:{title,url}, next:{label,fn},
+         foot:[{label,fn,cls}] = extra buttons in the bottom row, before .next} */
       if (!card) return;
       var catEl = card.querySelector('.cat');
       catEl.textContent = f.cat || ''; catEl.className = 'cat ' + (f.catClass || '');
@@ -359,19 +385,35 @@
       var next = card.querySelector('.next');
       if (f.next) { next.style.display = ''; next.textContent = f.next.label; next.onclick = f.next.fn; }
       else { next.style.display = 'none'; }
+      var foot = card.querySelector('.vb-map-card__foot');
+      if (foot) {
+        /* rebuilt at every stop: a keyboard user on Pause or Next stays on that button */
+        var had = foot.contains(document.activeElement) ? document.activeElement.className : '';
+        foot.querySelectorAll('.vb-foot-btn').forEach(function (b) { foot.removeChild(b); });
+        (f.foot || []).forEach(function (o) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'vb-foot-btn' + (o.cls ? ' ' + o.cls : '');
+          b.textContent = o.label; b.addEventListener('click', o.fn);
+          foot.insertBefore(b, next);
+          if (had === b.className) b.focus({ preventScroll: true });
+        });
+        foot.style.display = (f.next || (f.foot || []).length) ? '' : 'none';
+        if (had && !foot.contains(document.activeElement) && f.next) next.focus({ preventScroll: true });
+      }
       /* phones: a place card opens collapsed (title, date, hook) so the map stays visible;
          "Read the full story" expands it. Journey narration cards always open in full. */
       var more = card.querySelector('.vb-more');
       if (!more) {
         more = document.createElement('button');
         more.type = 'button'; more.className = 'vb-more'; more.textContent = 'Read the full story ▾';
-        more.addEventListener('click', function () { card.classList.remove('is-collapsed'); });
-        var cols = card.querySelector('.cols'); if (cols) cols.appendChild(more);
+        more.addEventListener('click', function () { card.classList.remove('is-collapsed'); updateMore(); });
+        if (cardCols) cardCols.appendChild(more);
       }
       var phone = window.matchMedia && matchMedia('(max-width:720px)').matches;
       card.classList.toggle('is-collapsed', !!(phone && f.collapse && (f.sum || f.gem || f.quote)));
-      card.scrollTop = 0;
       card.classList.add('is-open');
+      if (cardCols) cardCols.scrollTop = 0;
+      updateMore();
     }
     var activePinId = null;
     function setActivePin(id) {
@@ -387,7 +429,20 @@
         markers[id].setZIndexOffset(300);
       }
     }
+    var kbPin = null; /* id of the pin that gets focus back when a card opened from the keyboard closes */
+    function dismissCard() { stopJourney(); closeCard(); }
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape' || document.fullscreenElement) return;
+      if (card && card.classList.contains('is-open')) { dismissCard(); return; }
+      var st = document.querySelector('.vb-map-stage.is-fakefs'), fb = document.querySelector('[data-vb="fs"]');
+      if (st && fb) fb.click();
+    });
     function closeCard() {
+      if (kbPin && markers[kbPin]) {
+        var pe = markers[kbPin].getElement();
+        kbPin = null;
+        if (pe) setTimeout(function () { pe.focus({ preventScroll: true }); }, 0);
+      }
       if (card) card.classList.remove('is-open');
       setActivePin(null);
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -405,6 +460,7 @@
         next: (loc.next && byId[loc.next]) ? { label: 'Next stop: ' + byId[loc.next].name + ' →',
           fn: function () { openLocation(loc.next, true); } } : null
       });
+      if (kbPin) kbPin = id; /* Next stop moves the map on, so focus returns to the place on screen */
       addExplored(id);
       var mk = markers[id] && markers[id].getElement();
       if (mk) { var s = mk.querySelector('.vb-mk'); if (s) s.classList.add('is-explored'); }
@@ -412,10 +468,7 @@
       if (pan) focusOn(loc.lat, loc.lon, 4.5);
       try { history.replaceState(null, '', '#' + id); } catch (e) { location.hash = id; }
     }
-    if (card) card.querySelector('.close').addEventListener('click', function () {
-      stopJourney();
-      closeCard();
-    });
+    if (card) card.querySelector('.close').addEventListener('click', dismissCard);
 
     /* ============ JOURNEYS — the ship exists & moves ONLY while a journey runs ============ */
     var RAVEN_SVG = '<svg viewBox="0 0 64 40" aria-hidden="true">' +
@@ -423,7 +476,7 @@
       '<circle cx="36.5" cy="11.5" r="1" fill="#EDE4CE"/></svg>';
     var shipIcon = L.divIcon({ className: 'vb-ship-wrap', html: '<span class="vb-ship">' + SHIP_SVG + '</span>', iconSize: [46, 18], iconAnchor: [23, 12] });
     var ravenIcon = L.divIcon({ className: 'vb-ship-wrap', html: '<span class="vb-ship vb-raven">' + RAVEN_SVG + '</span>', iconSize: [34, 21], iconAnchor: [17, 12] });
-    var journey = null; /* {j, seg, segStart, segDur, raf, shipMk, dwellUntil} */
+    var journey = null; /* {j, seg, segStart, segDur, raf, shipMk, dwellUntil, paused, pausedAt} */
 
     function steerShipEl(mk, a, b) {
       var e = mk.getElement(); if (!e) return;
@@ -464,15 +517,39 @@
       for (var k = i + 1; k < j.waypoints.length; k++) if (!j.waypoints[k].shaping) return k;
       return -1;
     }
+    function prevStopIndex(j, i) { /* previous non-shaping waypoint before i, or -1 */
+      for (var k = i - 1; k >= 0; k--) if (!j.waypoints[k].shaping) return k;
+      return -1;
+    }
+    function legMs(j, i) { /* sailing time of the leg i -> i + 1 */
+      var a = j.waypoints[i], b = j.waypoints[i + 1];
+      return Math.max(3500, Math.min(9000, L.latLng(a.lat, a.lon).distanceTo(L.latLng(b.lat, b.lon)) / 1000 * 8));
+    }
+    /* how long the ship waits at a stop: enough to read its text (300 ms a word). The card also
+       stays up while the ship sails on, so that time counts as reading time */
+    function dwellMs(j, i) {
+      var wp = j.waypoints[i], words = (wp.label + ' ' + wp.narration).split(/\s+/).length, sail = 0;
+      for (var k = i, n = nextStopIndex(j, i); k < n; k++) sail += legMs(j, k);
+      return Math.max(3200, words * 300 - sail);
+    }
 
     function journeyCard(j, i) {
-      var wp = j.waypoints[i], last = nextStopIndex(j, i) === -1;
+      var wp = j.waypoints[i], last = nextStopIndex(j, i) === -1, prev = prevStopIndex(j, i), foot = [];
+      if (prev !== -1) foot.push({ label: '◂ Back', cls: 'vb-foot-btn--back', fn: function () { jumpToWaypoint(prev); } });
+      if (!last && !reduceMotion) foot.push({ label: journey.paused ? 'Resume' : 'Pause', cls: 'vb-foot-btn--pause',
+        fn: function () { if (journey) journey.paused ? resumeJourney() : pauseJourney(); } });
+      if (last) { /* the end leads on: once more, or the next journey in the list */
+        var all = DATA.journeys, nj = all[(all.indexOf(j) + 1) % all.length];
+        var go = function (id) { return function () { stopJourney(); startJourney(id); }; };
+        foot.push({ label: 'Replay', cls: 'vb-foot-btn--replay', fn: go(j.id) });
+        foot.push({ label: 'Next journey: ' + nj.name.split(':')[0] + ' →', cls: 'vb-foot-btn--more', fn: go(nj.id) });
+      }
       var glyph = j.mode === 'land' ? '⚑' : '⛵';
       setCard({
         cat: glyph + ' Journey · stop ' + stopNumber(j, i) + ' of ' + totalStops(j), catClass: 'cat--journey',
-        title: j.name, date: j.date, hook: wp.label, sum: wp.narration,
-        next: { label: last ? 'End journey ✕' : 'Skip ahead ▸',
-          fn: function () { last ? (stopJourney(), closeCard()) : jumpToWaypoint(nextStopIndex(j, i)); } }
+        title: j.name, date: j.date, hook: wp.label, sum: wp.narration, foot: foot,
+        next: { label: last ? 'End journey ✕' : 'Next ▸',
+          fn: function () { last ? (stopJourney(), closeCard(), resetView()) : jumpToWaypoint(nextStopIndex(j, i)); } }
       });
     }
 
@@ -482,6 +559,28 @@
       journey.segStart = performance.now();
       journey.segDur = 0;
       arriveAt(i);
+      /* the loop has ended at the last stop: Back must start it again */
+      if (!journey.raf && !journey.paused) journey.raf = requestAnimationFrame(tickJourney);
+    }
+
+    function syncPauseButton() {
+      var b = card && card.querySelector('.vb-foot-btn--pause');
+      if (b) b.textContent = journey && journey.paused ? 'Resume' : 'Pause';
+    }
+    function pauseJourney() {
+      if (!journey || journey.paused) return;
+      if (journey.raf) cancelAnimationFrame(journey.raf);
+      journey.raf = null;
+      journey.paused = true; journey.pausedAt = performance.now();
+      syncPauseButton();
+    }
+    function resumeJourney() { /* push both clocks forward by the length of the pause */
+      if (!journey || !journey.paused) return;
+      var gap = performance.now() - journey.pausedAt;
+      journey.dwellUntil += gap; journey.segStart += gap;
+      journey.paused = false;
+      journey.raf = requestAnimationFrame(tickJourney);
+      syncPauseButton();
     }
 
     function arriveAt(i) {
@@ -490,7 +589,8 @@
       if (journey.shipMk) journey.shipMk.setLatLng([wp.lat, wp.lon]);
       if (wp.shaping) { journey.dwellUntil = 0; return; } /* silent pass-through point */
       journeyCard(j, i);
-      journey.dwellUntil = performance.now() + (i === 0 ? 3800 : 3200);
+      journey.dwellUntil = performance.now() + dwellMs(j, i);
+      if (journey.paused) journey.pausedAt = performance.now(); /* Back or Next while paused: still paused, at the new stop */
       focusOn(wp.lat, wp.lon, 4.5);
       /* mark real locations along the journey as explored */
       Object.keys(byId).forEach(function (id) {
@@ -501,6 +601,7 @@
 
     function tickJourney(now) {
       if (!journey) return;
+      if (reduceMotion) { journey.raf = null; return; } /* less motion: the traveller moves with Next and Back only */
       var j = journey.j;
       if (now < journey.dwellUntil) { journey.raf = requestAnimationFrame(tickJourney); return; }
       var i = journey.seg;
@@ -510,12 +611,10 @@
       var a = L.latLng(j.waypoints[i].lat, j.waypoints[i].lon);
       var b = L.latLng(j.waypoints[i + 1].lat, j.waypoints[i + 1].lon);
       if (!journey.segDur) {
-        var km = a.distanceTo(b) / 1000;
-        journey.segDur = Math.max(3500, Math.min(9000, km * 8));
+        journey.segDur = legMs(j, i);
         journey.segStart = now;
       }
       var t = (now - journey.segStart) / journey.segDur;
-      if (reduceMotion) t = 1;
       if (t >= 1) {
         journey.seg = i + 1; journey.segDur = 0;
         arriveAt(i + 1);
