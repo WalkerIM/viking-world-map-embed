@@ -48,10 +48,28 @@
       map.setMinZoom(Math.min(Math.max(3, cover), 7));
       if (map.getZoom() < map.getMinZoom()) map.setZoom(map.getMinZoom());
     }
-    function resetView() { map.fitBounds([[36, -25], [70, 40]], { animate: !reduceMotion }); }
+    function resetView() { glide(null, function () { map.fitBounds([[36, -25], [70, 40]], { animate: !reduceMotion }); }); }
     map.fitBounds([[36, -25], [70, 40]]);
     clampMinZoom();
     map.on('resize', clampMinZoom);
+
+    /* the open card covers the bottom of the map, so the south limit drops by the card's height:
+       southern places can then be moved clear above it. Without a card the limit is the chart edge */
+    function southPad(z, quiet) {
+      var set = function (b) { if (quiet) map.options.maxBounds = L.latLngBounds(b); else map.setMaxBounds(b); };
+      if (!card || !card.classList.contains('is-open')) { set(MAX_BOUNDS); return; }
+      if (z == null) z = map.getZoom();
+      var ch = Math.min(card.getBoundingClientRect().height, map.getSize().y * 0.75);
+      var p = map.project(L.latLng(MAX_BOUNDS[0][0], 0), z); p.y += ch;
+      set([[map.unproject(p, z).lat, MAX_BOUNDS[0][1]], MAX_BOUNDS[1]]);
+    }
+    /* a camera move with the new limit: setMaxBounds starts its own short pan, and when that pan ends
+       it cancels the move in progress. So the limit is lifted, the move starts, the limit is set quietly */
+    function glide(z, move) {
+      map.options.maxBounds = L.latLngBounds([[-85, -400], [85, 400]]);
+      move();
+      southPad(z, true);
+    }
 
     /* focus a point; the card is a bottom panel on every screen, so shift the point up by
        half the card's real height — it lands centred in the visible strip above the bottom panel */
@@ -64,7 +82,7 @@
         p.y += ch / 2;
         target = map.unproject(p, z);
       }
-      map.flyTo(target, z, { duration: reduceMotion ? 0 : .7 });
+      glide(z, function () { map.flyTo(target, z, { duration: reduceMotion ? 0 : .7 }); });
     }
 
     /* ---- land: double-stroked "old chart" coastlines (ink line + soft ochre glow) ---- */
@@ -323,6 +341,7 @@
       });
     }
     map.on('zoomend', updateCityLabels);
+    map.on('zoomend', function () { southPad(); });
     updateCityLabels();
     updateRegionLabels();
 
@@ -354,6 +373,7 @@
       /* f: {cat, catClass, title, norse, date, hook, sum, gem, quote:{text,by,url}, src:{title,url}, next:{label,fn},
          foot:[{label,fn,cls}] = extra buttons in the bottom row, before .next} */
       if (!card) return;
+      endCardMeasure();
       var catEl = card.querySelector('.cat');
       catEl.textContent = f.cat || ''; catEl.className = 'cat ' + (f.catClass || '');
       var titleEl = card.querySelector('.vb-map-card__title') || card.querySelector('h3');
@@ -406,7 +426,7 @@
       if (!more) {
         more = document.createElement('button');
         more.type = 'button'; more.className = 'vb-more'; more.textContent = 'Read the full story ▾';
-        more.addEventListener('click', function () { card.classList.remove('is-collapsed'); updateMore(); });
+        more.addEventListener('click', function () { card.classList.remove('is-collapsed'); updateMore(); southPad(); });
         if (cardCols) cardCols.appendChild(more);
       }
       var phone = window.matchMedia && matchMedia('(max-width:720px)').matches;
@@ -438,12 +458,14 @@
       if (st && fb) fb.click();
     });
     function closeCard() {
+      endCardMeasure();
       if (kbPin && markers[kbPin]) {
         var pe = markers[kbPin].getElement();
         kbPin = null;
         if (pe) setTimeout(function () { pe.focus({ preventScroll: true }); }, 0);
       }
       if (card) card.classList.remove('is-open');
+      southPad();
       setActivePin(null);
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     }
@@ -632,6 +654,7 @@
       if (!j || !j.waypoints || j.waypoints.length < 2) return;
       if (journey && journey.j.id === jid) { stopJourney(); closeCard(); return; } /* toggle off */
       stopJourney();
+      kbPin = null; /* the journey takes over the card: Esc no longer returns to the pin opened before it */
       if (!map.hasLayer(routesLayer)) { routesLayer.addTo(map); syncFilterButtons(); }
       var wp0 = j.waypoints[0];
       var mk = L.marker([wp0.lat, wp0.lon], { icon: j.mode === 'land' ? ravenIcon : shipIcon, interactive: false, keyboard: false, zIndexOffset: 400 }).addTo(map);
@@ -664,6 +687,8 @@
         b.type = 'button';
         b.setAttribute('data-vb-journey', j.id);
         b.setAttribute('aria-pressed', 'false');
+        b.setAttribute('aria-label', j.name);
+        b.title = j.name;
         b.style.setProperty('--jc', journeyColor(j.id));
         var jdot = document.createElement('span');
         jdot.className = 'jdot';
@@ -695,7 +720,7 @@
           Object.keys(groups).forEach(function (c) { groups[c].addTo(map); });
           routesLayer.addTo(map);
         } else if (cat === 'routes') {
-          if (map.hasLayer(routesLayer)) { map.removeLayer(routesLayer); stopJourney(); }
+          if (map.hasLayer(routesLayer)) { map.removeLayer(routesLayer); if (journey) dismissCard(); }
           else routesLayer.addTo(map);
         } else if (groups[cat]) {
           map.hasLayer(groups[cat]) ? map.removeLayer(groups[cat]) : groups[cat].addTo(map);
@@ -824,19 +849,44 @@
     var measure = { on: false, a: null, line: null };
     var measureBtn = document.querySelector('[data-vb="measure"]');
     var measureOut = document.querySelector('[data-vb="measure-out"]');
+    /* the measuring text lives in the map's card (older markup: in a row above the map) */
+    var measureInCard = !!(card && measureOut && card.contains(measureOut));
     function measureReset(keepMode) {
       measure.a = null;
       if (measure.line) { map.removeLayer(measure.line); measure.line = null; }
+      if (measureInCard) setActivePin(null);
       if (!keepMode) {
         measure.on = false;
         if (measureBtn) measureBtn.setAttribute('aria-pressed', 'false');
         if (measureOut) { measureOut.hidden = true; measureOut.innerHTML = ''; }
+        if (measureInCard) card.classList.remove('is-measure');
       }
     }
+    /* a story, a journey stop or closing the card ends the measuring shown in it */
+    function endCardMeasure() { if (measureInCard && measure.on) measureReset(false); }
     function measureHint(html) {
       if (!measureOut) return;
       measureOut.hidden = false;
       measureOut.innerHTML = html;
+      if (!measureInCard) return;
+      card.classList.remove('is-collapsed');
+      card.classList.add('is-measure', 'is-open');
+      measureOut.scrollTop = 0;
+      southPad();
+    }
+    /* both ends of the voyage and the line between them belong above the card, not under it */
+    function showVoyage(A, B) {
+      if (!measureInCard) return;
+      var size = map.getSize(), ch = card.getBoundingClientRect().height;
+      var clear = [A, B].every(function (q) {
+        var p = map.latLngToContainerPoint(q);
+        return p.x > 18 && p.x < size.x - 18 && p.y > 44 && p.y < size.y - ch - 4;
+      });
+      if (clear) return;
+      var b = L.latLngBounds(A, B), z = Math.min(map.getZoom(), map.getBoundsZoom(b, false, L.point(80, ch + 64)));
+      glide(z, function () {
+        map.fitBounds(b, { paddingTopLeft: [40, 52], paddingBottomRight: [40, ch + 12], maxZoom: map.getZoom(), animate: !reduceMotion });
+      });
     }
     function pointOnLand(lat, lon) {
       function inRing(ring) {
@@ -869,6 +919,7 @@
       if (!measure.a) {
         measureReset(true);
         measure.a = loc;
+        if (measureInCard) setActivePin(loc.id);
         measureHint('⚓ From <strong>' + loc.name + '</strong>. Now pick the destination.');
         return;
       }
@@ -914,6 +965,7 @@
           ' <span class="src">Speeds from recorded passages: Ohthere c. 890; Landnámabók (Norway→Iceland: 7 days).</span>';
       }
       measureHint(head + body + '<br><button type="button" data-vb="measure-again">Measure another</button>');
+      showVoyage(A, B);
       var again = measureOut.querySelector('[data-vb="measure-again"]');
       if (again) again.addEventListener('click', function () { measureReset(true); measureHint('⚓ Pick a starting place on the map.'); });
       measure.a = null;
@@ -921,10 +973,11 @@
     if (measureBtn && !measureBtn.dataset.vbWired) {
       measureBtn.dataset.vbWired = '1';
       measureBtn.addEventListener('click', function () {
-        if (measure.on) { measureReset(false); return; }
+        if (measure.on) { if (measureInCard) closeCard(); else measureReset(false); return; }
+        kbPin = null; /* focus stays on this button, not on the pin of the card it closes */
+        stopJourney(); closeCard();
         measure.on = true;
         measureBtn.setAttribute('aria-pressed', 'true');
-        stopJourney(); closeCard();
         measureHint('⚓ Pick a starting place on the map.');
       });
     }

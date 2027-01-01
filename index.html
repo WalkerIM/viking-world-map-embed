@@ -36,17 +36,13 @@
     <span class="vb-map-eraends" aria-hidden="true"><i>790</i><i>1066+</i></span>
   </div>
 
-  <div class="vb-map-toolsrow">
-    <button type="button" class="vb-map-measurebtn" data-vb="measure" aria-pressed="false">&#9875; Measure a voyage</button>
-    <p class="vb-map-measureout" data-vb="measure-out" hidden></p>
-  </div>
-
   <div class="vb-map-journeybar">
     <div class="vb-map-journeys" data-vb="journeys" role="group" aria-label="Guided journeys"></div>
   </div>
 
   <div class="vb-map-stage">
     <div id="vb-map" role="application" aria-label="Interactive map of the Viking world" data-vb-serpent="assets/vb-sea-serpent.png" data-vb-whale="assets/vb-sea-whale.png"></div>
+    <button type="button" class="vb-map-measurebtn" data-vb="measure" aria-pressed="false" aria-label="Measure a voyage" title="Measure a voyage">&#9875;</button>
     <div class="vb-map-vignette" aria-hidden="true"></div>
     <svg class="vb-map-rose" viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="50" cy="50" r="36" fill="none" stroke="#7a6a50" stroke-width="1" opacity=".5"/>
@@ -64,6 +60,7 @@
     </svg>
     <aside class="vb-map-card" data-vb="map-card">
       <button type="button" class="close" aria-label="Close">×</button>
+      <p class="vb-map-measureout" data-vb="measure-out" aria-live="polite" hidden></p>
       <div class="cols">
         <div class="c1">
           <span class="cat"></span>
@@ -72,7 +69,7 @@
           <p class="date"></p>
         </div>
         <div class="c2">
-          <p class="hook"></p>
+          <p class="hook" aria-live="polite"></p>
           <p class="sum"></p>
         </div>
         <div class="c3">

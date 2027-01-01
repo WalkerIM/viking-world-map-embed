@@ -11,11 +11,11 @@
 
 .vb-map-head { text-align:center; max-width: 64ch; margin: 0 auto 20px; }
 .vb-map-head h1, .vb-map-head h2 { font-family: var(--font-heading-family, inherit); color: var(--vb-ink);
-  font-size: clamp(26px,3vw,40px); line-height:1.12; margin:0 0 10px; }
+  font-size: clamp(26px,2.2vw,30px); line-height:1.12; margin:0 0 10px; }
 .vb-map-head p { font-size:16px; line-height:1.6; margin:0; }
-.vb-map-head .vb-map-toollinks { font-size:13px; margin-top:8px; color:#8a7c66; letter-spacing:.02em; }
-.vb-map-head .vb-map-toollinks a { color:#B5341C; text-decoration:none; border-bottom:1px solid rgba(181,52,28,.35); }
-.vb-map-head .vb-map-toollinks a:hover { border-bottom-color:#B5341C; }
+.vb-map-toollinks { text-align:center; font-size:13px; line-height:1.6; margin:8px 0 0; color:#8a7c66; letter-spacing:.02em; }
+.vb-map-toollinks a { color:#B5341C; text-decoration:none; border-bottom:1px solid rgba(181,52,28,.35); }
+.vb-map-toollinks a:hover { border-bottom-color:#B5341C; }
 
 /* ---- filters ---- */
 .vb-map-filters { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin: 0 0 14px; }
@@ -27,35 +27,36 @@
   filter: drop-shadow(0 1px 1px rgba(28,26,23,.25)); }
 .vb-map-filters button .pin--route { width:18px; }
 .vb-map-filters button[aria-pressed="false"] .pin { opacity:.45; filter:grayscale(.6); }
-.vb-map-progress { text-align:center; font-size:13px; color:var(--vb-muted); margin: 0 0 10px; letter-spacing:.06em; }
+.vb-map-progress { text-align:center; font-size:13px; color:var(--vb-muted); margin: 12px 0 8px; letter-spacing:.06em;
+  min-height:1.6em; line-height:1.6; } /* room kept for the line the script fills in */
 .vb-map-progress strong { color: var(--vb-accent); }
 
 /* ---- guided journeys bar ---- */
 .vb-map-journeybar { text-align:center; margin: 4px 0 16px; }
 .vb-map-journeyhd { display:block; font-size:12px; letter-spacing:.18em; text-transform:uppercase;
   color:var(--vb-muted); font-weight:700; margin-bottom:8px; }
-.vb-map-journeys { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
-.vb-map-journeys button { font-size:12.5px; cursor:pointer; padding:8px 15px; border-radius:999px;
+/* two classes: the theme hides an empty div, and this one is empty until the script fills it */
+.vb-map-wrap .vb-map-journeys { display:flex; min-height:38px; }
+.vb-map-journeys { flex-wrap:wrap; gap:6px; justify-content:center; }
+.vb-map-journeys button { font-size:12.5px; cursor:pointer; padding:8px 10px; border-radius:999px;
   border:1px solid var(--jc, var(--vb-accent)); background:var(--vb-parch); color:var(--jc, var(--vb-accent)); font-weight:600; }
 .vb-map-journeys button:hover { background:#f3ece0; }
 .vb-map-journeys button[aria-pressed="true"] { background:var(--jc, var(--vb-accent)); color:#fff; }
 .vb-map-journeys button .jdot { display:inline-block; width:9px; height:9px; border-radius:50%;
   background:var(--jc, var(--vb-accent)); margin-right:7px; vertical-align:0; }
 .vb-map-journeys button[aria-pressed="true"] .jdot { background:#fff; }
-.vb-map-journeys button .jshort { display:none; }
+.vb-map-journeys button .jfull { display:none; } /* the full name is in title and aria-label */
 
 /* ---- bare embed page (iframe target, layout none) ----
    compact single-row strips at every width so a 640px iframe fits without scrolling */
 body.vb-embed { margin:0; background:#faf6ec; }
 .vb-embed .vb-map-wrap { padding:8px 10px 0; }
-.vb-embed #vb-map { height: calc(100vh - 232px); min-height:300px; }
+.vb-embed #vb-map { height: calc(100vh - 194px); min-height:300px; }
 .vb-embed .vb-map-filters, .vb-embed .vb-map-journeys { flex-wrap:nowrap; overflow-x:auto;
   justify-content:flex-start; padding:2px 2px 6px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
 .vb-embed .vb-map-filters::-webkit-scrollbar, .vb-embed .vb-map-journeys::-webkit-scrollbar { display:none; }
 .vb-embed .vb-map-filters button, .vb-embed .vb-map-journeys button { flex:0 0 auto; white-space:nowrap;
   padding:7px 12px; font-size:11.5px; }
-.vb-embed .vb-map-journeys button .jfull { display:none; }
-.vb-embed .vb-map-journeys button .jshort { display:inline; }
 .vb-embed .vb-map-filters { margin-bottom:4px; }
 .vb-embed .vb-map-journeybar { margin:0 0 6px; }
 .vb-embed .vb-map-erabar { margin-bottom:4px; max-width:none; display:flex; align-items:center; gap:10px; }
@@ -64,8 +65,6 @@ body.vb-embed { margin:0; background:#faf6ec; }
 .vb-embed .vb-map-erarow { flex:1; }
 .vb-embed .vb-map-eraplay { width:28px; height:28px; font-size:10px; }
 .vb-embed .vb-map-eraends { display:none; }
-.vb-embed .vb-map-toolsrow { margin:0 0 6px; max-width:none; }
-.vb-embed .vb-map-measurebtn { padding:6px 13px; font-size:11px; }
 /* swipe affordance: strips fade out at the right edge when content overflows */
 .vb-embed .vb-map-filters, .vb-embed .vb-map-journeys {
   -webkit-mask-image: linear-gradient(90deg, #000 93%, transparent);
@@ -125,13 +124,8 @@ body.vb-embed { margin:0; background:#faf6ec; }
 .vb-map-eraplay:hover { filter:brightness(1.12); }
 
 /* ---- voyage measure tool ---- */
-.vb-map-toolsrow { text-align:center; margin:0 auto 14px; max-width:640px; }
-.vb-map-measurebtn { font-size:12px; letter-spacing:.1em; text-transform:uppercase; cursor:pointer;
-  padding:8px 16px; border-radius:999px; border:1px solid var(--vb-line); background:#fff;
-  color:var(--vb-body); font-weight:600; }
-.vb-map-measurebtn[aria-pressed="true"] { background:#3B3630; color:var(--vb-bone); border-color:#3B3630; }
-.vb-map-measureout { font-size:13.5px; line-height:1.55; margin:10px auto 0; padding:10px 14px;
-  background:var(--vb-parch); border:1px solid var(--vb-line); border-radius:10px; text-align:left; }
+.vb-map-measureout { font-size:13.5px; line-height:1.55; margin:0 26px 0 0; min-height:0; overflow-y:auto; text-align:left; }
+.vb-map-card.is-measure .cols, .vb-map-card.is-measure .vb-map-card__foot { display:none; }
 .vb-map-measureout .src { font-size:11.5px; color:var(--vb-muted); }
 .vb-map-measureout button { font-size:11.5px; letter-spacing:.08em; text-transform:uppercase;
   cursor:pointer; margin-top:6px; padding:5px 12px; border-radius:999px;
@@ -140,7 +134,8 @@ body.vb-embed { margin:0; background:#faf6ec; }
 /* ---- map stage ---- */
 .vb-map-stage { scroll-margin-top: calc(var(--header-height, 0px) + 8px); isolation:isolate; position:relative; border:1px solid var(--vb-line); border-radius:14px; overflow:hidden;
   box-shadow: 0 8px 30px rgba(28,26,23,.12); background: var(--vb-sea); }
-#vb-map { width:100%; height: 560px; z-index:1; outline:none;
+#vb-map { display:block; /* the theme hides empty divs: without this the page jumped by the whole map when it loaded */
+  width:100%; height: 560px; z-index:1; outline:none;
   background:
     radial-gradient(1200px 700px at 18% 22%, rgba(150,116,66,.10), transparent 60%),
     radial-gradient(900px 620px at 82% 72%, rgba(150,116,66,.13), transparent 62%),
@@ -155,8 +150,6 @@ body.vb-embed { margin:0; background:#faf6ec; }
   .vb-map-filters button .pin { width:13px; height:16px; margin-right:5px; vertical-align:-3.5px; }
   .vb-map-journeys { gap:6px; }
   .vb-map-journeys button { padding:9px 12px; font-size:12px; white-space:nowrap; }
-  .vb-map-journeys button .jfull { display:none; }
-  .vb-map-journeys button .jshort { display:inline; }
   .vb-map-head p { font-size:15px; }
 }
 .vb-map-vignette { position:absolute; inset:0; pointer-events:none; z-index:400;
@@ -231,11 +224,15 @@ body.vb-embed { margin:0; background:#faf6ec; }
 .vb-route-line { transition: stroke-opacity .25s, stroke-width .2s; }
 
 /* ---- fullscreen ---- */
-.vb-map-fsbtn { position:absolute; z-index:600; left:11px; top:100px; width:36px; height:36px;
+.vb-map-fsbtn, .vb-map-measurebtn { position:absolute; z-index:600; left:11px; top:100px; width:36px; height:36px;
   border-radius:9px; border:1.5px solid rgba(122,95,51,.55); background:#f6f1e7; color:#4a3a20;
   font-size:17px; cursor:pointer; box-shadow:0 1px 5px rgba(28,26,23,.25);
   display:flex; align-items:center; justify-content:center; padding:0; }
-.vb-map-fsbtn:hover { background:#fff; }
+.vb-map-fsbtn:hover, .vb-map-measurebtn:hover { background:#fff; }
+.vb-map-measurebtn { top:144px; }
+@media (max-width:720px) { body:not(.vb-embed) .vb-map-measurebtn { top:100px; left:55px; } } /* beside fullscreen: lower it would sit on the card of a small phone */
+.vb-embed .vb-map-measurebtn { top:100px; } /* no fullscreen button in the embed */
+.vb-map-measurebtn[aria-pressed="true"] { background:#3B3630; color:var(--vb-bone); border-color:#3B3630; }
 .vb-map-stage:fullscreen { border-radius:0; }
 .vb-map-stage:fullscreen #vb-map { height:100vh; }
 .vb-map-stage.is-fakefs { position:fixed; inset:0; z-index:99999; border-radius:0; }
@@ -309,6 +306,7 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
   color:var(--vb-muted); cursor:pointer; line-height:1; padding:4px; }
 
 /* ---- below-map blocks ---- */
+.vb-map-intro { text-align:center; font-size:15px; line-height:1.6; margin:18px auto 0; max-width:64ch; }
 .vb-map-legendnote { text-align:center; font-size:13px; color:var(--vb-muted); margin:14px auto 0; max-width:70ch; line-height:1.6; }
 .vb-map-embed { margin:34px auto 0; max-width:760px; background:var(--vb-parch); border:1px solid var(--vb-line);
   border-radius:14px; padding:20px 22px; text-align:center; }
@@ -337,17 +335,10 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
    place cards open collapsed so the map stays visible ---- */
 .vb-map-card .vb-more { display:none; }
 @media (max-width:720px){
-  body:not(.vb-embed) .vb-map-wrap { display:flex; flex-direction:column; }
-  body:not(.vb-embed) .vb-map-head { order:1; margin-bottom:12px; }
-  body:not(.vb-embed) .vb-map-filters { order:2; }
-  body:not(.vb-embed) .vb-map-journeybar { order:3; margin:0 0 10px; }
-  body:not(.vb-embed) .vb-map-stage { order:4; }
-  body:not(.vb-embed) .vb-map-progress { order:5; margin-top:10px; }
-  body:not(.vb-embed) .vb-map-erabar { order:6; margin-top:6px; }
-  body:not(.vb-embed) .vb-map-toolsrow { order:7; }
-  body:not(.vb-embed) .vb-map-legendnote { order:8; }
-  body:not(.vb-embed) .vb-map-embed { order:9; }
-  body:not(.vb-embed) .vb-map-list { order:10; }
+  body:not(.vb-embed) .vb-map-head { margin-bottom:12px; }
+  body:not(.vb-embed) .vb-map-journeybar { margin:0 0 10px; }
+  body:not(.vb-embed) .vb-map-progress { margin-top:10px; }
+  body:not(.vb-embed) .vb-map-erabar { margin-top:6px; }
   .vb-map-filters, .vb-map-journeys { flex-wrap:nowrap; overflow-x:auto; justify-content:flex-start;
     -webkit-overflow-scrolling:touch; scrollbar-width:none; padding:0 2px 2px; }
   .vb-map-filters::-webkit-scrollbar, .vb-map-journeys::-webkit-scrollbar { display:none; }
