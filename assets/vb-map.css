@@ -2,10 +2,11 @@
 /* the live theme does not set a global border-box — without this, width:100% + padding
    overflows the card and clips text at the right edge */
 .vb-map-wrap, .vb-map-wrap *, .vb-map-wrap *::before, .vb-map-wrap *::after { box-sizing: border-box; }
-.vb-map-wrap { --vb-accent:#B5341C; --vb-ink:#1C1A17; --vb-bone:#EDE4CE; --vb-parch:#F6F1E7;
-  --vb-line:#D8CBB6; --vb-muted:#8a7c66; --vb-body:#4a4034;
+/* accent, ink, bone, line and muted come from vb-theme.css; the embed has no theme, so it gets the same values here */
+.vb-embed { --vb-accent:#B5341C; --vb-ink:#1C1A17; --vb-bone:#F0ECE3; --vb-line:#DCD6CB; --vb-muted:#6B645B; }
+.vb-map-wrap { --vb-parch:#F6F1E7; --vb-body:#4a4034;
   --vb-sea:#d9cdb2; --vb-land:#f1e9d6; --vb-coast:#a8926a;
-  --vb-c-homeland:#1C1A17; --vb-c-raid:#B5341C; --vb-c-trade:#B8860B; --vb-c-settlement:#4A6741;
+  --vb-c-homeland:#1C1A17; --vb-c-raid:#B5341C; --vb-c-trade:#8A6508; /* darker than the gold pin: white text sits on it */ --vb-c-settlement:#4A6741;
   max-width: 1100px; margin: 0 auto; padding: 8px 20px 56px;
   font-family: var(--font-body-family, inherit); color: var(--vb-body); }
 
@@ -13,7 +14,7 @@
 .vb-map-head h1, .vb-map-head h2 { font-family: var(--font-heading-family, inherit); color: var(--vb-ink);
   font-size: clamp(26px,2.2vw,30px); line-height:1.12; margin:0 0 10px; }
 .vb-map-head p { font-size:16px; line-height:1.6; margin:0; }
-.vb-map-toollinks { text-align:center; font-size:13px; line-height:1.6; margin:8px 0 0; color:#8a7c66; letter-spacing:.02em; }
+.vb-map-toollinks { text-align:center; font-size:13px; line-height:1.6; margin:8px 0 0; color:var(--vb-muted); letter-spacing:.02em; }
 .vb-map-toollinks a { color:#B5341C; text-decoration:none; border-bottom:1px solid rgba(181,52,28,.35); }
 .vb-map-toollinks a:hover { border-bottom-color:#B5341C; }
 
@@ -23,11 +24,21 @@
 .vb-map-filters button, .vb-map-journeys button, .vb-map-erabar input[type=range], .vb-map-measureout button,
 .vb-foot-btn, .vb-map-card .next, .vb-map-card .also button { min-height:var(--vb-tap); min-width:var(--vb-tap); }
 
-/* ---- filters ---- */
+/* ---- filters, and the place search beside them ---- */
+.vb-map-tools { display:flex; flex-wrap:wrap; gap:0 8px; justify-content:center; align-items:flex-start; margin-bottom:-4px; /* margins do not collapse in a flex box */ }
+.vb-map-find { flex:0 1 190px; min-width:0; height:var(--vb-tap); margin:0 0 14px; padding:0 12px 0 38px; border-radius:999px;
+  border:1px solid var(--vb-muted); font-family:inherit; font-size:16px; /* under 16px an iPhone zooms the page in */
+  color:var(--vb-ink); -webkit-appearance:none; appearance:none;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B645B' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat 13px 50% / 18px; }
+.vb-map-find::placeholder { color:var(--vb-muted); opacity:1; }
 .vb-map-filters { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin: 0 0 14px; }
 .vb-map-filters button { font-size:12px; letter-spacing:.12em; text-transform:uppercase; cursor:pointer;
   padding:8px 16px; border-radius:999px; border:1px solid var(--vb-line); background:#fff; color:var(--vb-body); }
 .vb-map-filters button[aria-pressed="true"] { background:var(--vb-ink); color:var(--vb-bone); border-color:var(--vb-ink); }
+/* "All" is a summary, not one more category: outlined with a check mark while everything is on */
+.vb-map-filters button[data-vb-cat="all"] { min-width:7.4em; } /* room for the check mark, so the row stays put */
+.vb-map-filters button.is-allon { background:#fff; color:var(--vb-ink); border-color:var(--vb-ink); }
+.vb-map-filters button.is-allon::before { content:'\2713'; content:'\2713' / ''; margin-right:6px; }
 .vb-map-filters button .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:0; }
 .vb-map-filters button .pin { display:inline-block; width:14px; height:18px; margin-right:7px; vertical-align:-4px;
   filter: drop-shadow(0 1px 1px rgba(28,26,23,.25)); }
@@ -45,9 +56,10 @@
 .vb-map-wrap .vb-map-journeys { display:flex; min-height:var(--vb-tap); }
 .vb-map-journeys { flex-wrap:wrap; gap:6px; justify-content:center; }
 .vb-map-journeys button { font-size:12.5px; cursor:pointer; padding:8px 10px; border-radius:999px;
-  border:1px solid var(--jc, var(--vb-accent)); background:var(--vb-parch); color:var(--jc, var(--vb-accent)); font-weight:600; }
+  border:1px solid var(--jc, var(--vb-accent)); background:var(--vb-parch);
+  color:var(--jt, var(--jc, var(--vb-accent))); font-weight:600; } /* --jt: a darker text where the line colour is too light to read */
 .vb-map-journeys button:hover { background:#f3ece0; }
-.vb-map-journeys button[aria-pressed="true"] { background:var(--jc, var(--vb-accent)); color:#fff; }
+.vb-map-journeys button[aria-pressed="true"] { background:var(--jt, var(--jc, var(--vb-accent))); color:#fff; }
 .vb-map-journeys button .jdot { display:inline-block; width:9px; height:9px; border-radius:50%;
   background:var(--jc, var(--vb-accent)); margin-right:7px; vertical-align:0; }
 .vb-map-journeys button[aria-pressed="true"] .jdot { background:#fff; }
@@ -55,7 +67,7 @@
 
 /* ---- bare embed page (iframe target, layout none) ----
    compact single-row strips at every width so a 640px iframe fits without scrolling */
-body.vb-embed { margin:0; background:#faf6ec; }
+body.vb-embed { margin:0; background:var(--vb-bone); }
 .vb-embed .vb-map-wrap { padding:8px 10px 0; }
 .vb-embed #vb-map { height: calc(100vh - 214px); min-height:300px; }
 .vb-embed .vb-map-filters, .vb-embed .vb-map-journeys { flex-wrap:nowrap; overflow-x:auto;
@@ -64,6 +76,14 @@ body.vb-embed { margin:0; background:#faf6ec; }
 .vb-embed .vb-map-filters button, .vb-embed .vb-map-journeys button { flex:0 0 auto; white-space:nowrap;
   padding:7px 12px; font-size:11.5px; }
 .vb-embed .vb-map-filters { margin-bottom:4px; }
+.vb-embed .vb-map-tools { flex-wrap:nowrap; margin-bottom:0; }
+.vb-embed .vb-map-tools .vb-map-filters { flex:1 1 0; min-width:0; }
+.vb-embed .vb-map-tools .vb-map-filters { gap:6px; }
+.vb-embed .vb-map-filters button[data-vb-cat="all"] { min-width:6em; }
+/* a magnifier that opens into a field: the strip beside it keeps its room for the filters */
+.vb-embed .vb-map-find { flex:0 0 var(--vb-tap); margin:2px 0 0; padding:0 0 0 38px; background-position:50% 50%; cursor:pointer; }
+.vb-embed .vb-map-find:focus { flex-basis:170px; padding-right:6px; background-position:11px 50%; cursor:text; }
+@media (min-width:960px) { .vb-embed .vb-map-find { flex-basis:170px; padding-right:6px; background-position:11px 50%; cursor:text; } }
 .vb-embed .vb-map-journeybar { margin:0 0 6px; }
 .vb-embed .vb-map-erabar { margin-bottom:4px; max-width:none; display:flex; align-items:center; gap:10px; }
 .vb-embed .vb-map-eralabel { margin:0; white-space:nowrap; font-size:12px; }
@@ -74,9 +94,10 @@ body.vb-embed { margin:0; background:#faf6ec; }
 .vb-embed .vb-map-filters, .vb-embed .vb-map-journeys {
   -webkit-mask-image: linear-gradient(90deg, #000 93%, transparent);
   mask-image: linear-gradient(90deg, #000 93%, transparent); }
+.vb-embed .vb-map-filters button:last-child, .vb-embed .vb-map-journeys button:last-child { margin-right:7.5%; } /* clear of the fade */
 .vb-embed .vb-map-rose { width:64px; height:64px; right:12px; top:12px; }
 /* embed card: compact single-column sheet — the short iframe can't afford the 3-col desktop grid */
-.vb-embed .vb-map-card { max-height:44%; padding:10px 16px 2px; }
+.vb-embed .vb-map-card { max-height:44%; padding:10px 16px 2px; line-height:1.2; }
 .vb-embed .vb-map-card.is-collapsed { max-height:56%; } /* short by nature: keeps "Read the full story" whole above the bottom row */
 .vb-embed .vb-map-card .cols { display:flex; flex-wrap:wrap; align-items:baseline; align-content:flex-start; column-gap:10px; }
 .vb-embed .vb-map-card .cols::before { content:''; order:2; flex:0 0 100%; }
@@ -88,7 +109,7 @@ body.vb-embed { margin:0; background:#faf6ec; }
 .vb-embed .vb-map-card .hook { order:5; font-size:13px; margin-bottom:5px; }
 .vb-embed .vb-map-card.is-collapsed .hook { margin-bottom:0; }
 .vb-embed .vb-map-card.is-collapsed .vb-more { margin-top:-10px; }
-.vb-embed .vb-map-card .also { order:6; margin:-10px 0 -8px; font-size:12.5px; }
+.vb-embed .vb-map-card .also { order:6; margin:-10px 0 -5px; font-size:12.5px; }
 .vb-embed .vb-map-card .sum  { order:6; font-size:12.5px; line-height:1.5; margin-bottom:6px; }
 .vb-embed .vb-map-card .gem  { order:7; font-size:12px; padding:7px 9px; margin-bottom:6px; }
 .vb-embed .vb-map-card .q    { order:8; margin-bottom:6px; }
@@ -185,10 +206,10 @@ body.vb-embed { margin:0; background:#faf6ec; }
   text-shadow: 0 1px 0 rgba(255,250,235,.5); }
 .vb-regionlabel { pointer-events:none; text-align:center; }
 .vb-regionlabel .on { display:block; font-family: Georgia, 'Times New Roman', serif;
-  font-variant:small-caps; font-size:12.5px; letter-spacing:.22em; color:#6e5732; opacity:.68;
+  font-variant:small-caps; font-size:12.5px; letter-spacing:.22em; color:#4f3d20; opacity:.9;
   white-space:nowrap; text-shadow: 0 1px 0 rgba(255,250,235,.6); }
 .vb-regionlabel .mod { display:block; font-family: Georgia, 'Times New Roman', serif; font-style:italic;
-  font-size:8.5px; letter-spacing:.14em; color:#8a7454; opacity:.5; white-space:nowrap; margin-top:1px; }
+  font-size:10px; letter-spacing:.1em; color:#4f3d20; opacity:.9; white-space:nowrap; margin-top:1px; }
 .vb-map-rose { position:absolute; right:16px; top:14px; width:84px; height:84px; z-index:401; opacity:.75; pointer-events:none; }
 .vb-map-sample-note { position:absolute; left:12px; bottom:10px; z-index:401; font-size:11px; letter-spacing:.08em;
   color:#7a6a50; background:rgba(246,241,231,.85); padding:4px 10px; border-radius:999px; border:1px solid var(--vb-line); }
@@ -360,7 +381,8 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
    place cards open collapsed so the map stays visible ---- */
 .vb-map-card .vb-more { display:none; }
 @media (max-width:720px){
-  body:not(.vb-embed) .vb-map-head { margin-bottom:12px; }
+  body:not(.vb-embed) .vb-map-head { margin-bottom:10px; }
+  body:not(.vb-embed) .vb-map-head h1 { font-size:min(22px, 5vw); margin-bottom:6px; } /* two lines at any phone width, so the map starts higher */
   body:not(.vb-embed) .vb-map-journeybar { margin:0 0 10px; }
   body:not(.vb-embed) .vb-map-progress { margin-top:10px; }
   body:not(.vb-embed) .vb-map-erabar { margin-top:6px; }
@@ -368,8 +390,20 @@ html.vb-noscroll, html.vb-noscroll body { overflow:hidden; }
     -webkit-overflow-scrolling:touch; scrollbar-width:none; padding:0 2px 2px; }
   .vb-map-filters::-webkit-scrollbar, .vb-map-journeys::-webkit-scrollbar { display:none; }
   .vb-map-filters button, .vb-map-journeys button { flex:0 0 auto; }
-  .vb-map-filters { margin-bottom:8px; }
-  .vb-map-journeyhd { font-size:11px; margin-bottom:6px; }
+  /* all six filters in sight: two full rows */
+  body:not(.vb-embed) .vb-map-tools { margin-bottom:0; }
+  body:not(.vb-embed) .vb-map-filters { flex:1 0 100%; flex-wrap:wrap; gap:6px 4px; margin-bottom:6px; padding:0; overflow:visible; }
+  body:not(.vb-embed) .vb-map-filters button { flex:1 0 auto; padding:0 6px; letter-spacing:0; white-space:nowrap; }
+  body:not(.vb-embed) .vb-map-filters button[data-vb-cat="all"] { flex-basis:7.4em; }
+  body:not(.vb-embed) .vb-map-filters button .pin { margin-right:4px; }
+  body:not(.vb-embed) .vb-map-find { flex:1 0 100%; margin-bottom:6px; }
+  .vb-map-journeyhd { font-size:11px; margin-bottom:4px; }
+  /* the journeys go on past the edge: fade it, and keep the last one clear of the fade */
+  body:not(.vb-embed) .vb-map-journeys {
+    -webkit-mask-image: linear-gradient(90deg, #000 93%, transparent);
+    mask-image: linear-gradient(90deg, #000 93%, transparent); }
+  body:not(.vb-embed) .vb-map-journeys button { padding:0 min(4vw, 18px); font-size:13px; } /* grows with the screen, so the next one stays cut at the edge */
+  body:not(.vb-embed) .vb-map-journeys button:last-child { margin-right:7.5%; }
 }
 @media (max-width:720px), (max-height:520px){
   .vb-map-card.is-collapsed .sum, .vb-map-card.is-collapsed .gem, .vb-map-card.is-collapsed .q,

@@ -149,7 +149,7 @@
     var regionMarkers = REGIONS.map(function (r) {
       var html = '<span class="on">' + r[0] + '</span>' + (r[1] ? '<span class="mod">' + r[1] + '</span>' : '');
       /* rough box: small-caps glyphs with wide letter-spacing run ~7.6px each */
-      var w = Math.max(String(r[0]).length, String(r[1] || '').length * 0.62) * 7.6 + 10;
+      var w = Math.max(String(r[0]).length, String(r[1] || '').length * 0.76) * 7.6 + 10;
       var mk = L.marker([r[2], r[3]], { icon: L.divIcon({ className: 'vb-regionlabel', html: html, iconSize: [180, 34], iconAnchor: [90, 17] }),
         interactive: false, keyboard: false, zIndexOffset: -450 });
       return { mk: mk, ll: L.latLng(r[2], r[3]), w: w, h: r[1] ? 30 : 20, pri: r[4] };
@@ -386,6 +386,7 @@
         var c = b.getAttribute('data-vb-cat');
         var on = c === 'all' ? allOn : c === 'routes' ? map.hasLayer(routesLayer) : !!(groups[c] && map.hasLayer(groups[c]));
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (c === 'all') b.classList.toggle('is-allon', on);
       });
     }
 
@@ -755,7 +756,14 @@
       });
     }
 
+    function scrollToStage() {
+      var stage = document.querySelector('.vb-map-stage');
+      if (stage && stage.scrollIntoView) stage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }
+
     /* journey picker buttons */
+    var jcount = document.querySelector('[data-vb="journey-count"]');
+    if (jcount) jcount.textContent = DATA.journeys.length;
     var jbar = document.querySelector('[data-vb="journeys"]');
     if (jbar && !jbar.children.length) {
       (DATA.journeys || []).forEach(function (j) {
@@ -766,6 +774,7 @@
         b.setAttribute('aria-label', j.name);
         b.title = j.name;
         b.style.setProperty('--jc', journeyColor(j.id));
+        if (j.id === 'birka-to-baghdad-silver-route') b.style.setProperty('--jt', '#8A6508');
         var jdot = document.createElement('span');
         jdot.className = 'jdot';
         b.appendChild(jdot);
@@ -780,8 +789,7 @@
         b.addEventListener('mouseenter', function () { if (map.hasLayer(routesLayer) && !journey) highlightRoute(j.id); });
         b.addEventListener('mouseleave', function () { if (!journey) highlightRoute(null); });
         b.addEventListener('click', function () {
-          var stage = document.querySelector('.vb-map-stage');
-          if (stage && stage.scrollIntoView) stage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+          scrollToStage();
           startJourney(j.id);
         });
         jbar.appendChild(b);
@@ -807,6 +815,63 @@
       });
     });
     syncFilterButtons();
+
+    /* ---- find a place by its modern or Old Norse name ---- */
+    var findBox = document.querySelector('[data-vb="find"]');
+    if (findBox) {
+      var findIds = {}, findList = document.getElementById('vb-map-places');
+      /* "L’Anse", "Miklagardr" and "jorvik york" find the same place as the exact spelling */
+      var fold = function (s) {
+        return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ð/g, 'd').replace(/þ/g, 'th')
+          .replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/[^a-z0-9]/g, '');
+      };
+      var offer = function (text, id) {
+        findIds[fold(text)] = id;
+        var o = document.createElement('option');
+        o.value = text;
+        if (findList) findList.appendChild(o);
+      };
+      DATA.locations.forEach(function (loc) {
+        offer(loc.name, loc.id);
+        /* the data also holds notes, "X / Y" and "(…)": keep the names alone */
+        (loc.norse || '').replace(/\(.*?\)/g, '').replace(/^Possibly | of the sagas/g, '').split('/').forEach(function (n) {
+          n = n.trim();
+          if (!n || fold(loc.name).indexOf(fold(n)) === 0) { if (n) findIds[fold(n)] = loc.id; return; }
+          findIds[fold(n)] = loc.id;
+          offer(n + ' (' + loc.name + ')', loc.id);
+        });
+      });
+      var findOpen = function (id) {
+        clearTimeout(findWait);
+        findBox.value = '';
+        findBox.blur(); /* the phone keyboard would cover the map */
+        scrollToStage();
+        openLocation(id, true);
+        if (!card) return;
+        kbPin = id; /* as with a pin opened from the keyboard: Tab goes on in the card, Esc returns to the pin */
+        card.setAttribute('tabindex', '-1'); card.focus({ preventScroll: true });
+      };
+      var findWait = 0;
+      findBox.addEventListener('input', function (ev) {
+        clearTimeout(findWait);
+        var q = fold(findBox.value), id = findIds[q];
+        if (!id) return;
+        /* "Jorvik" may still become "Jorvik (York)": wait for a pause in the typing */
+        var longer = Object.keys(findIds).some(function (n) { return n !== q && n.indexOf(q) === 0; });
+        /* picked from the list (no key was typed): open at once */
+        var picked = !ev.inputType || ev.inputType === 'insertReplacementText';
+        findWait = setTimeout(function () { findOpen(id); }, picked ? 0 : longer ? 900 : 650);
+      });
+      document.addEventListener('pointerdown', function (ev) { if (ev.target !== findBox) clearTimeout(findWait); });
+      findBox.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') ev.stopPropagation(); /* empties the field, leaves the open card alone */
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        var q = fold(findBox.value), hits = {};
+        if (q) Object.keys(findIds).forEach(function (n) { if (n.indexOf(q) !== -1) hits[findIds[n]] = 1; });
+        if (Object.keys(hits).length === 1) findOpen(Object.keys(hits)[0]);
+      });
+    }
 
     /* ---- era slider: the Viking world through time ---- */
     var eraYear = Infinity;
