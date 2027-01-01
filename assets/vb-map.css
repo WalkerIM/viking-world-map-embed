@@ -31,6 +31,10 @@
   color:var(--vb-ink); -webkit-appearance:none; appearance:none;
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B645B' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat 13px 50% / 18px; }
 .vb-map-find::placeholder { color:var(--vb-muted); opacity:1; }
+.vb-map-tools { position:relative; }
+.vb-map-nofind { position:absolute; z-index:2; /* under the sticky header */ box-sizing:border-box; width:max-content; max-width:min(300px, 100%); margin:0; padding:8px 14px; border:1px solid var(--vb-accent); border-radius:12px;
+  background:#fff; color:var(--vb-ink); font-size:14px; line-height:1.35; text-align:left; overflow-wrap:anywhere; box-shadow:0 4px 14px rgba(0,0,0,.18); pointer-events:none; }
+.vb-map-nofind:empty { display:block; padding:0; border:0; box-shadow:none; } /* not display:none: screen readers announce only a line that was already there */
 .vb-map-filters { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin: 0 0 14px; }
 .vb-map-filters button { font-size:12px; letter-spacing:.12em; text-transform:uppercase; cursor:pointer;
   padding:8px 16px; border-radius:999px; border:1px solid var(--vb-line); background:#fff; color:var(--vb-body); }

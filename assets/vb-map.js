@@ -841,8 +841,43 @@
           offer(n + ' (' + loc.name + ')', loc.id);
         });
       });
+      /* other names people type for the same places */
+      var also = { york: 'jorvik-york', istanbul: 'constantinople-miklagard', byzantium: 'constantinople-miklagard', kiev: 'kyiv-kaenugard', haithabu: 'hedeby',
+        uppsala: 'gamla-uppsala', sevilla: 'seville-844', lisboa: 'lisbon-844', bagdad: 'baghdad-round-city', bolgar: 'bulghar-volga', faroes: 'torshavn-faroe-islands', oseberg: 'vestfold-ship-burials' };
+      Object.keys(also).forEach(function (n) { if (!findIds[n] && byId[also[n]]) findIds[n] = also[n]; });
+      /* "no such place" line under the field: it lies over the rows below, so the map stays where it is */
+      var findNote = document.createElement('p');
+      findNote.className = 'vb-map-nofind';
+      findNote.setAttribute('role', 'status');
+      findBox.parentNode.appendChild(findNote);
+      var findNone = function () {
+        var t = findBox.value.trim();
+        if (t.length > 30) t = t.slice(0, 29) + '…';
+        findNote.textContent = 'No marker for “' + t + '” on this map. Try York, Dublin or Birka.';
+        findPlace();
+      };
+      var findPlace = function () {
+        var box = findBox.offsetParent;
+        findNote.style.top = (findBox.offsetTop + findBox.offsetHeight + 4) + 'px';
+        if (box) findNote.style.right = (box.clientWidth - findBox.offsetLeft - findBox.offsetWidth) + 'px';
+      };
+      /* ids of the places whose name contains what is typed */
+      var findHits = function () {
+        var q = fold(findBox.value), hits = {}, words = findBox.value.trim().split(/[\s,]+/);
+        if (q) Object.keys(findIds).forEach(function (n) { if (n.indexOf(q) !== -1) hits[findIds[n]] = 1; });
+        hits = Object.keys(hits);
+        /* "Dublin, Ireland": drop words from the end until a full name is left */
+        while (!hits.length && words.length > 1) {
+          words.pop();
+          q = fold(words.join(''));
+          if (findIds[q]) hits = [findIds[q]];
+        }
+        return hits;
+      };
+      window.addEventListener('resize', function () { if (findNote.textContent) findPlace(); });
+      var findStop = function () { clearTimeout(findWait); findNote.textContent = ''; };
       var findOpen = function (id) {
-        clearTimeout(findWait);
+        findStop();
         findBox.value = '';
         findBox.blur(); /* the phone keyboard would cover the map */
         scrollToStage();
@@ -853,23 +888,27 @@
       };
       var findWait = 0;
       findBox.addEventListener('input', function (ev) {
-        clearTimeout(findWait);
+        findStop();
         var q = fold(findBox.value), id = findIds[q];
-        if (!id) return;
+        if (!id) {
+          if (findBox.value.trim().length > 2 && !findHits().length) findWait = setTimeout(findNone, 1200);
+          return;
+        }
         /* "Jorvik" may still become "Jorvik (York)": wait for a pause in the typing */
         var longer = Object.keys(findIds).some(function (n) { return n !== q && n.indexOf(q) === 0; });
         /* picked from the list (no key was typed): open at once */
         var picked = !ev.inputType || ev.inputType === 'insertReplacementText';
         findWait = setTimeout(function () { findOpen(id); }, picked ? 0 : longer ? 900 : 650);
       });
-      document.addEventListener('pointerdown', function (ev) { if (ev.target !== findBox) clearTimeout(findWait); });
+      document.addEventListener('pointerdown', function (ev) { if (ev.target !== findBox) findStop(); });
+      findBox.addEventListener('blur', function (ev) { if (ev.relatedTarget) findStop(); }); /* closing the phone keyboard keeps the line */
       findBox.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape') ev.stopPropagation(); /* empties the field, leaves the open card alone */
+        if (ev.key === 'Escape') { ev.stopPropagation(); findStop(); } /* empties the field, leaves the open card alone */
         if (ev.key !== 'Enter') return;
         ev.preventDefault();
-        var q = fold(findBox.value), hits = {};
-        if (q) Object.keys(findIds).forEach(function (n) { if (n.indexOf(q) !== -1) hits[findIds[n]] = 1; });
-        if (Object.keys(hits).length === 1) findOpen(Object.keys(hits)[0]);
+        var hits = findHits();
+        if (hits.length === 1) findOpen(hits[0]);
+        else if (!hits.length && findBox.value.trim()) { findStop(); findNone(); }
       });
     }
 
